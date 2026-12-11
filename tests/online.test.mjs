@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { randomFillSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const html = readFileSync(new URL('../fallbearers_the_abyss.html', import.meta.url), 'utf8');
+const source = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+const marker = '      window.onload = function () {';
+assert.ok(source?.includes(marker));
+
+class FakeSocket {
+  static sockets = [];
+  constructor() { this.readyState = 0; this.handlers = new Map(); FakeSocket.sockets.push(this); queueMicrotask(() => { this.readyState = 1; this.emit('open', {}); }); }
+  addEventListener(type, fn) { this.handlers.set(type, fn); }
+  emit(type, event) { this.handlers.get(type)?.(event); }
+  send(raw) {
+    const message = JSON.parse(raw);
+    if (message.type === 'join') {
+      this.role = message.role;
+      this.emit('message', { data: JSON.stringify({ type: 'joined', role: this.role }) });
+      FakeSocket.presence();
+    } else {
+      for (const peer of FakeSocket.sockets) if (peer !== this && peer.readyState === 1 && peer.role && peer.role !== this.role) peer.emit('message', { data: raw });
+    }
+  }
+  close(code = 1000) { this.readyState = 3; this.emit('close', { code }); FakeSocket.presence(); }
+  static presence() {
+    const active = FakeSocket.sockets.filter((socket) => socket.readyState === 1 && socket.role);
+    const data = JSON.stringify({ type: 'presence', host: active.some((s) => s.role === 'host'), guest: active.some((s) => s.role === 'guest') });
+    for (const socket of active) socket.emit('message', { data });
+  }
+}
+
+function makeClient(storage = new Map()) {
+  const elements = new Map(), listeners = new Map(), documentListeners = new Map();
+  const ctx = new Proxy({}, { get: (target, key) => target[key] ?? (() => {}) });
+  function element(id = '') {
+    const classes = new Set(['levelModal', 'roomModal', 'resultModal', 'rotateOverlay', 'inviteBox', 'btnLeaveRoom'].includes(id) ? ['hidden'] : []);
+    return {
+      width: 320, height: 24, style: {}, textContent: '', innerHTML: '', value: '',
+      classList: { add: (...names) => names.forEach((name) => classes.add(name)), remove: (...names) => names.forEach((name) => classes.delete(name)), contains: (name) => classes.has(name) },
+      getContext: () => ctx, appendChild() {}, addEventListener() {}, blur() {},
+    };
+  }
+  const document = {
+    body: element(), hidden: false, activeElement: null,
+    getElementById(id) { if (!elements.has(id)) elements.set(id, element(id)); return elements.get(id); },
+    createElement: () => element(), querySelectorAll: () => [],
+    addEventListener(type, fn) { if (!documentListeners.has(type)) documentListeners.set(type, []); documentListeners.get(type).push(fn); },
+  };
+  const window = {
+    innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,
+    crypto: { getRandomValues: randomFillSync },
+    location: { href: 'https://bright-peng.github.io/midnight-pallbearers/fallbearers_the_abyss.html' },
+    addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
+  };
+  window.history = { replaceState: (_state, _title, url) => { window.location.href = url; } };
+  const sandbox = {
+    window, document, navigator: { maxTouchPoints: 0 }, URL, WebSocket: FakeSocket,
+    sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
+    localStorage: { getItem: () => null, setItem() {} }, requestAnimationFrame() {}, setTimeout() {}, clearTimeout() {}, setInterval() {}, console,
+  };
+  const probe = `window.__onlineTest = { connectRoom, online, onlineCanPlay, onlineControl, step: stepPhysics, update: updateOnline, loadLevel, input, state: () => ({ p1, p2, coffin, corpse, gameState, curLvIdx, levelElapsed }) };\n`;
+  vm.runInNewContext(source.replace(marker, probe + marker), sandbox);
+  window.onload();
+  return { game: window.__onlineTest, document, documentListeners };
+}
+
+const hostStorage = new Map();
+const host = makeClient(hostStorage), guest = makeClient();
+const room = 'f'.repeat(32);
+host.game.connectRoom('host', room);
+guest.game.connectRoom('guest', room);
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(host.game.onlineCanPlay(), true);
+assert.equal(guest.game.onlineCanPlay(), true);
+
+host.game.onlineControl('Right', true);
+guest.game.onlineControl('Right', true);
+for (let i = 0; i < 90; i++) { host.game.step(1 / 60); host.game.update(1 / 60); guest.game.update(1 / 60); }
+const a = host.game.state(), b = guest.game.state();
+assert.ok(a.p1.x > 250 && a.p2.x > 380, '两台设备的输入都应驱动房主世界');
+assert.ok(Math.abs(a.coffin.x - b.coffin.x) < 50 && Math.abs(a.p2.x - b.p2.x) < 50, '客人应收到共享状态');
+guest.game.onlineControl('Right', false);
+host.game.onlineControl('Right', false);
+guest.game.onlineControl('Act', true);
+assert.equal(host.game.state().p2.holding, false, '客人拾放操作应由房主执行');
+
+guest.document.hidden = true;
+for (const listener of guest.documentListeners.get('visibilitychange')) listener();
+const pausedAt = host.game.state().levelElapsed;
+for (let i = 0; i < 30; i++) host.game.step(1 / 60);
+assert.equal(host.game.state().levelElapsed, pausedAt, '客人切后台时双方暂停');
+guest.document.hidden = false;
+for (const listener of guest.documentListeners.get('visibilitychange')) listener();
+host.game.step(1 / 60);
+assert.ok(host.game.state().levelElapsed > pausedAt);
+
+guest.game.loadLevel(1);
+for (let i = 0; i < 12; i++) { host.game.update(1 / 60); guest.game.update(1 / 60); }
+assert.equal(host.game.state().curLvIdx, 1);
+assert.equal(guest.game.state().curLvIdx, 1, '选关应同步到另一台设备');
+host.game.online.lastPeerAt = Date.now() - 4000;
+host.game.update(1 / 60);
+assert.equal(host.game.onlineCanPlay(), false, '连接未关闭但同伴失联时也应暂停');
+guest.game.update(1.1);
+assert.equal(host.game.onlineCanPlay(), true, '同伴心跳恢复后应继续');
+const beforeRefresh = host.game.state();
+beforeRefresh.p1.x = 434;
+beforeRefresh.p2.x = 566;
+beforeRefresh.coffin.x = 500;
+for (let i = 0; i < 90; i++) { host.game.update(1 / 60); guest.game.update(1 / 60); }
+host.game.online.socket.close();
+assert.equal(guest.game.onlineCanPlay(), false);
+const reloadedHost = makeClient(hostStorage);
+reloadedHost.game.connectRoom('host', room);
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(reloadedHost.game.state().curLvIdx, 1, '房主刷新后应恢复原关卡');
+assert.ok(Math.abs(reloadedHost.game.state().coffin.x - 500) < 1, '房主刷新后应恢复最近的物理状态');
+guest.game.online.socket.close();
+assert.equal(reloadedHost.game.onlineCanPlay(), false, '断线时房主应暂停');
+console.log('双端输入、共享物理状态、后台暂停、选关、断线和房主恢复：通过');

@@ -76,6 +76,7 @@ const probe = `
         finish: () => spawnActorsAt(finishX + 5, finishY),
         legPose: bearerLegPose,
         stepLength: bearerStepLength,
+        snapshot: onlineSnapshot,
         input,
         state: () => ({ gameState, p1, p2, coffin, corpse, pendingFail, levelElapsed, camScale, portraitBlocked, W, cam })
       };
@@ -229,4 +230,8 @@ game.start(0);
 state = game.state();
 assert.ok(state.W / state.camScale - (state.coffin.x - state.cam.x) > 550);
 assert.ok((state.p1.y - state.cam.y) * state.camScale < 160);
+for (let i = 0; i < 24; i++) {
+  game.start(i);
+  assert.ok(JSON.stringify({ type: 'state', state: game.snapshot() }).length < 65536, `第 ${i + 1} 关的联机状态过大`);
+}
 console.log('游戏物理、站姿与蹲行脚步、通关重试、暂停、多指、失焦和横屏视野：通过');

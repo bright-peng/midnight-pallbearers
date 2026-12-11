@@ -367,6 +367,26 @@
       border-color: #bfdbfe;
     }
 
+    body.online-host .touch-cluster:nth-child(2),
+    body.online-guest .touch-cluster:nth-child(1) { display: none; }
+    body.online-host .touch-cluster, body.online-guest .touch-cluster {
+      width: 100%; flex-direction: row; justify-content: space-between; align-items: flex-end !important;
+    }
+    body.online-host .touch-row, body.online-guest .touch-row { order: 1; }
+    body.online-host .touch-header, body.online-guest .touch-header { order: 2; }
+    #roomCode, #roomLink {
+      width: 100%; padding: 10px; border: 1px solid #756344; border-radius: 8px;
+      color: #eee; background: #090a0d; font-size: 14px;
+      user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; touch-action: manipulation;
+    }
+    #onlineStatus {
+      position: fixed; z-index: 35; top: max(76px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      padding: 7px 14px; border-radius: 10px; background: rgba(20,20,25,.94); color: #f7dfaa;
+      font-size: 12px; text-align: center; pointer-events: none;
+    }
+    #onlineStatus.hidden { display: none; }
+    #inviteBox.hidden, #btnLeaveRoom.hidden { display: none; }
+
     /* ===== MODALS ===== */
     .modal-bg {
       position: fixed;
@@ -577,6 +597,7 @@
         <button id="btnBgm" class="vic-btn" title="背景音乐开关 (M)">🎵</button>
         <button id="btnSfx" class="vic-btn" title="音效开关">🔊</button>
         <button id="btnTouch" class="vic-btn" title="触控开关">📱</button>
+        <button id="btnRoom" class="vic-btn" title="远程联机">🌐</button>
         <button id="btnRespawn" class="vic-btn" title="回到存档点 (R)">🏮</button>
         <button id="btnRestart" class="vic-btn" title="从头重开 (Shift+R)">🔄</button>
       </div>
@@ -590,6 +611,7 @@
 
   <!-- ===== FLOATING TOASTS ===== -->
   <div id="toastBox"></div>
+  <div id="onlineStatus" class="hidden" role="status" aria-live="polite"></div>
 
   <!-- ===== DESKTOP KEYBOARD HINT ===== -->
   <div id="desktopHint">
@@ -666,6 +688,30 @@
       <div class="start-actions" style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
         <button id="btnPlay" class="vic-btn vic-btn-primary" style="flex:1; min-width:200px;">🔊 开启音效 · 启程抬棺 (第1关)</button>
         <button id="btnStartLevels" class="vic-btn" style="padding:11px 18px; font-size:14px;">📜 选择关卡 (24关)</button>
+        <button id="btnOnline" class="vic-btn" style="padding:11px 18px; font-size:14px;">🌐 远程双人联机</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="roomModal" class="modal-bg hidden">
+    <div class="modal-card">
+      <h2 class="serif" style="font-size:22px; margin-bottom:8px;">🌐 远程双人联机</h2>
+      <p id="roomStatus" style="font-size:13px; line-height:1.6; color:#c8c0b4; margin-bottom:12px;">一人创建房间，另一人打开邀请链接加入。</p>
+      <label for="roomCode" style="display:block; text-align:left; font-size:12px; margin-bottom:4px;">房间码或邀请链接</label>
+      <input id="roomCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="加入时粘贴房间码或链接" />
+      <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
+        <button id="btnCreateRoom" class="vic-btn vic-btn-primary">创建房间</button>
+        <button id="btnJoinRoom" class="vic-btn vic-btn-primary">加入房间</button>
+      </div>
+      <div id="inviteBox" class="hidden" style="margin-top:12px;">
+        <label for="roomLink" style="display:block; text-align:left; font-size:12px; margin-bottom:4px;">分享邀请链接</label>
+        <input id="roomLink" type="text" readonly />
+        <button id="btnCopyRoom" class="vic-btn" style="margin-top:8px;">复制邀请链接</button>
+      </div>
+      <p style="font-size:11px; color:#9c9488; line-height:1.5; margin:12px 0;">联机时每人控制一位角色；电脑可用方向键或 WASD、空格跳跃、F 拾放。手机请横屏游玩。</p>
+      <div style="display:flex; justify-content:center; gap:8px;">
+        <button id="btnLeaveRoom" class="vic-btn hidden">退出房间</button>
+        <button id="btnCloseRoom" class="vic-btn">关闭</button>
       </div>
     </div>
   </div>
@@ -749,8 +795,8 @@
           this.masterGain = null;
           this.bgmGain = null;
           this.sfxGain = null;
-          this.reverbNode = null;
-          this.reverbGain = null;
+          this.bgmReverb = null;
+          this.sfxReverb = null;
 
           this.droneFilter = null;
           this.droneGain = null;
@@ -775,14 +821,13 @@
 
         init() {
           if (this.ready) {
-            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {});
             return;
           }
           try {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return;
             this.ctx = new AC();
-            this.ready = true;
 
             this.masterGain = this.ctx.createGain();
             this.masterGain.gain.value = 0.92;
@@ -804,12 +849,16 @@
             this.sfxGain.gain.value = this.sfxMuted ? 0 : 0.95;
             this.sfxGain.connect(this.masterGain);
 
-            this.reverbNode = this.ctx.createConvolver();
-            this.reverbNode.buffer = this.createReverbIR(2.4, 2.8);
-            this.reverbGain = this.ctx.createGain();
-            this.reverbGain.gain.value = 0.38;
-            this.reverbNode.connect(this.reverbGain);
-            this.reverbGain.connect(this.masterGain);
+            const impulse = this.createReverbIR(2.4, 2.8);
+            this.bgmReverb = this.ctx.createConvolver();
+            this.sfxReverb = this.ctx.createConvolver();
+            for (const [reverb, output] of [[this.bgmReverb, this.bgmGain], [this.sfxReverb, this.sfxGain]]) {
+              reverb.buffer = impulse;
+              const wet = this.ctx.createGain();
+              wet.gain.value = 0.38;
+              reverb.connect(wet);
+              wet.connect(output);
+            }
 
             this.noiseBuf = this.createNoiseBuffer(2.0, false);
             this.pinkBuf = this.createNoiseBuffer(3.0, true);
@@ -818,7 +867,12 @@
 
             this.nextNoteTime = this.ctx.currentTime + 0.08;
             this.schedTimer = setInterval(() => this.scheduleLoop(), 50);
-          } catch (_) {}
+            this.ready = true;
+          } catch (_) {
+            if (this.ctx) this.ctx.close().catch(() => {});
+            this.ctx = null;
+            this.ready = false;
+          }
         }
 
         createReverbIR(duration, decay) {
@@ -896,7 +950,7 @@
 
           this.droneFilter.connect(this.droneGain);
           this.droneGain.connect(this.bgmGain);
-          this.droneGain.connect(this.reverbNode);
+          this.droneGain.connect(this.bgmReverb);
 
           const wSrc = this.ctx.createBufferSource();
           wSrc.buffer = this.pinkBuf;
@@ -910,7 +964,7 @@
           wSrc.connect(this.windFilter);
           this.windFilter.connect(this.windGain);
           this.windGain.connect(this.bgmGain);
-          this.windGain.connect(this.reverbNode);
+          this.windGain.connect(this.bgmReverb);
           wSrc.start();
 
           const bSrc = this.ctx.createBufferSource();
@@ -930,6 +984,7 @@
         toggleBgm() {
           this.bgmMuted = !this.bgmMuted;
           if (this.bgmGain && this.ctx) {
+            if (!this.bgmMuted) this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.03);
             this.bgmGain.gain.setTargetAtTime(this.bgmMuted ? 0 : 0.72, this.ctx.currentTime, 0.08);
           }
           return this.bgmMuted;
@@ -990,6 +1045,7 @@
         scheduleLoop() {
           if (!this.ctx || this.ctx.state !== 'running' || this.bgmMuted) return;
           const lookahead = 0.12;
+          if (this.nextNoteTime < this.ctx.currentTime - lookahead) this.nextNoteTime = this.ctx.currentTime + 0.03;
           while (this.nextNoteTime < this.ctx.currentTime + lookahead) {
             this.scheduleStep(this.stepIdx, this.nextNoteTime);
             const bpm = 82 + this.tension * 36;
@@ -1061,7 +1117,7 @@
             g.gain.linearRampToValueAtTime(vol * 0.32, t + 0.25);
             g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
             o.connect(f); f.connect(g);
-            g.connect(this.bgmGain); g.connect(this.reverbNode);
+            g.connect(this.bgmGain); g.connect(this.bgmReverb);
             o.start(t); o.stop(t + 0.92);
           });
         }
@@ -1079,7 +1135,7 @@
             g.gain.linearRampToValueAtTime(vol * (i === 2 ? 0.45 : 0.6), t + 0.25);
             g.gain.exponentialRampToValueAtTime(0.001, t + 1.85);
             o.connect(f); f.connect(g);
-            g.connect(this.bgmGain); g.connect(this.reverbNode);
+            g.connect(this.bgmGain); g.connect(this.bgmReverb);
             o.start(t); o.stop(t + 1.9);
           });
         }
@@ -1103,7 +1159,7 @@
           g.gain.setValueAtTime(vol, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
           o.connect(f); f.connect(g);
-          g.connect(this.bgmGain); g.connect(this.reverbNode);
+          g.connect(this.bgmGain); g.connect(this.bgmReverb);
           o.start(t); o.stop(t + 0.32);
         }
 
@@ -1115,7 +1171,7 @@
           g.gain.linearRampToValueAtTime(vol, t + 0.35);
           g.gain.exponentialRampToValueAtTime(0.001, t + dur);
           o.connect(f); f.connect(g);
-          g.connect(this.bgmGain); g.connect(this.reverbNode);
+          g.connect(this.bgmGain); g.connect(this.bgmReverb);
           o.start(t); o.stop(t + dur + 0.04);
         }
 
@@ -1133,7 +1189,7 @@
           o.type = 'sine'; o.frequency.setValueAtTime(freq, t);
           g.gain.setValueAtTime(vol, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
-          o.connect(g); g.connect(this.bgmGain); g.connect(this.reverbNode);
+          o.connect(g); g.connect(this.bgmGain); g.connect(this.bgmReverb);
           o.start(t); o.stop(t + 0.58);
         }
 
@@ -1144,7 +1200,7 @@
           o.frequency.exponentialRampToValueAtTime(1180, t + 0.08);
           g.gain.setValueAtTime(0.035, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-          o.connect(g); g.connect(this.reverbNode);
+          o.connect(g); g.connect(this.bgmReverb);
           o.start(t); o.stop(t + 0.1);
         }
 
@@ -1155,7 +1211,7 @@
           o.frequency.exponentialRampToValueAtTime(freq * 0.55, t + 0.24);
           g.gain.setValueAtTime(vol, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-          o.connect(g); g.connect(this.bgmGain); g.connect(this.reverbNode);
+          o.connect(g); g.connect(this.bgmGain); g.connect(this.bgmReverb);
           o.start(t); o.stop(t + 0.3);
         }
 
@@ -1165,11 +1221,11 @@
           f.type = 'bandpass'; f.frequency.value = freq * 2.5; f.Q.value = 1.6;
           g.gain.setValueAtTime(vol, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-          o.connect(f); f.connect(g); g.connect(this.bgmGain); g.connect(this.reverbNode);
+          o.connect(f); f.connect(g); g.connect(this.bgmGain); g.connect(this.bgmReverb);
           o.start(t); o.stop(t + 0.14);
         }
 
-        playPipeOrganChord(t, freqs, dur, vol) {
+        playPipeOrganChord(t, freqs, dur, vol, isSfx = false) {
           freqs.forEach((freq) => {
             const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
             o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, t);
@@ -1179,7 +1235,7 @@
             g.gain.linearRampToValueAtTime(vol / freqs.length, t + 0.12);
             g.gain.exponentialRampToValueAtTime(0.001, t + dur);
             o.connect(f); f.connect(g);
-            g.connect(this.bgmGain); g.connect(this.reverbNode);
+            g.connect(isSfx ? this.sfxGain : this.bgmGain); g.connect(isSfx ? this.sfxReverb : this.bgmReverb);
             o.start(t); o.stop(t + dur + 0.05);
           });
         }
@@ -1193,7 +1249,7 @@
             o.frequency.setValueAtTime(freq, t);
             g.gain.setValueAtTime(0.14 / (i + 1), t);
             g.gain.exponentialRampToValueAtTime(0.0008, t + 2.2 - i * 0.2);
-            o.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+            o.connect(g); g.connect(this.sfxGain); g.connect(this.sfxReverb);
             o.start(t); o.stop(t + 2.3);
           });
         }
@@ -1201,7 +1257,7 @@
         playWinCadence() {
           if (!this.ctx || this.sfxMuted) return;
           const t = this.ctx.currentTime;
-          this.playPipeOrganChord(t, [146.83, 174.61, 220.0, 293.66], 2.8, 0.24);
+          this.playPipeOrganChord(t, [146.83, 174.61, 220.0, 293.66], 2.8, 0.24, true);
           this.playCheckpointBell();
         }
 
@@ -1215,7 +1271,7 @@
             o.frequency.exponentialRampToValueAtTime(freq * 1.42, t + 0.55);
             g.gain.setValueAtTime(0.11, t);
             g.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
-            o.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+            o.connect(g); g.connect(this.sfxGain); g.connect(this.sfxReverb);
             o.start(t); o.stop(t + 0.68);
           });
           this.playPulse(95, 22, 0.9, 0.34, 'sine');
@@ -1269,7 +1325,7 @@
           const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
           f.type = 'lowpass'; f.frequency.setValueAtTime(480, t); f.frequency.exponentialRampToValueAtTime(90, t + 0.55);
           g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
-          n.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          n.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.sfxReverb);
           n.start(t); n.stop(t + 0.6);
         }
 
@@ -1281,7 +1337,7 @@
           o.frequency.linearRampToValueAtTime(base * 0.62, t + 0.19);
           f.type = 'bandpass'; f.frequency.value = 390; f.Q.value = 3.2;
           g.gain.setValueAtTime(0.045, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.2);
-          o.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          o.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.sfxReverb);
           o.start(t); o.stop(t + 0.22);
         }
 
@@ -1294,7 +1350,7 @@
           const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
           f.type = 'lowpass'; f.frequency.setValueAtTime(2200, t); f.frequency.exponentialRampToValueAtTime(110, t + 1.3);
           g.gain.setValueAtTime(0.36, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
-          n.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          n.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.sfxReverb);
           n.start(t); n.stop(t + 1.5);
         }
 
@@ -1307,7 +1363,7 @@
           o.frequency.exponentialRampToValueAtTime(110, t + 1.1);
           g.gain.setValueAtTime(0.09, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + 1.15);
-          o.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          o.connect(g); g.connect(this.sfxGain); g.connect(this.sfxReverb);
           o.start(t); o.stop(t + 1.2);
           this.playHorrorSting();
         }
@@ -1319,7 +1375,7 @@
           const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
           f.type = 'bandpass'; f.frequency.value = 1650; f.Q.value = 1.6;
           g.gain.setValueAtTime(0.38, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-          n.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          n.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.sfxReverb);
           n.start(t); n.stop(t + 0.16);
           this.playPulse(210, 32, 0.18, 0.26, 'sawtooth');
         }
@@ -1350,7 +1406,7 @@
           o.frequency.exponentialRampToValueAtTime(115, t + 0.55);
           g.gain.setValueAtTime(0.14, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
-          o.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          o.connect(g); g.connect(this.sfxGain); g.connect(this.sfxReverb);
           o.start(t); o.stop(t + 0.6);
 
           const n = this.ctx.createBufferSource(); n.buffer = this.pinkBuf;
@@ -1359,7 +1415,7 @@
           sg.gain.setValueAtTime(0.001, t + 0.42);
           sg.gain.linearRampToValueAtTime(0.32, t + 0.48);
           sg.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
-          n.connect(f); f.connect(sg); sg.connect(this.sfxGain); sg.connect(this.reverbNode);
+          n.connect(f); f.connect(sg); sg.connect(this.sfxGain); sg.connect(this.sfxReverb);
           n.start(t + 0.42); n.stop(t + 1.0);
           this.playHorrorSting();
         }
@@ -1599,6 +1655,11 @@
         p1Left: false, p1Right: false, p1Up: false, p1Down: false, p1JumpBuf: 0,
         p2Left: false, p2Right: false, p2Up: false, p2Down: false, p2JumpBuf: 0
       };
+      const online = {
+        role: null, room: '', token: '', socket: null, connected: false, peer: false, peerReady: false,
+        localReady: false, retry: null, retryCount: 0, epoch: 0, receivedEpoch: -1, target: null,
+        sendTimer: 0, inputTimer: 0, heartbeatTimer: 0, saveTimer: 0, lastPeerAt: 0, soundDepth: 0, closing: false, audioState: null,
+      };
       const activePointers = new Map();
 
       function releasePointer(pointerId) {
@@ -1609,6 +1670,7 @@
           held.btn.classList.remove('active');
           if (Object.prototype.hasOwnProperty.call(input, held.ctrl)) input[held.ctrl] = false;
         }
+        if (online.role === 'guest') sendOnlineInput();
       }
 
       function clearInputs() {
@@ -1619,6 +1681,7 @@
           held.btn.classList.remove('active');
           try { if (held.btn.hasPointerCapture(id)) held.btn.releasePointerCapture(id); } catch (_) {}
         }
+        if (online.role === 'guest') sendOnlineInput();
       }
 
       const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -2158,7 +2221,9 @@
         }
       }
 
-      function loadLevel(idx) {
+      function loadLevel(idx, fromHost = false) {
+        if (online.role === 'guest' && !fromHost) { sendOnline({ type: 'command', command: 'level', level: idx }); return; }
+        if (online.role === 'host') online.epoch++;
         curLvIdx = clamp(idx, 0, LEVEL_DEFS.length - 1);
         const lv = LEVEL_DEFS[curLvIdx];
         const biome = BIOMES[lv.biome];
@@ -2183,12 +2248,15 @@
         document.getElementById('levelModal').classList.add('hidden');
         document.getElementById('resultModal').classList.add('hidden');
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        updateOnlineAvailability();
         updateHud();
         renderMinimap();
         showToast(`🕯️ 第${lv.id}关：${lv.boss ? '👑 ' : ''}${lv.name}`, 'cp-toast');
       }
 
-      function respawnAtCheckpoint() {
+      function respawnAtCheckpoint(fromHost = false) {
+        if (online.role === 'guest' && !fromHost) { sendOnline({ type: 'command', command: 'respawn' }); return; }
+        if (online.role === 'host') online.epoch++;
         if (!activeCp) { loadLevel(curLvIdx); return; }
         respawnsCount++;
         spawnActorsAt(activeCp.x, activeCp.y);
@@ -2813,6 +2881,7 @@
       }
 
       function stepPhysics(dt) {
+        if (online.role && (online.role === 'guest' || !onlineCanPlay())) return;
         if (gameState !== 'playing' || portraitBlocked || document.hidden || !document.getElementById('levelModal').classList.contains('hidden')) return;
         const lv = LEVEL_DEFS[curLvIdx];
         const biome = BIOMES[lv.biome];
@@ -2976,15 +3045,7 @@
           }
         }
 
-        for (let i = 0; i < weather.length; i++) {
-          const w = weather[i];
-          w.x += (w.vx + windForce * 140) * dt;
-          w.y += w.vy * dt;
-          if (w.x < -80) w.x += W + 160;
-          if (w.x > W + 80) w.x -= W + 160;
-          if (w.y > H + 40) { w.y = -40; w.x = Math.random() * W; }
-          if (w.y < -60) w.y = H + 30;
-        }
+        stepWeather(dt);
 
         // 6. Checkpoints (引魂灯)
         for (let i = 0; i < checkpoints.length; i++) {
@@ -3042,16 +3103,28 @@
           0.08, 1.0
         );
 
-        audio.update(dt, {
+        online.audioState = {
           biomeId: lv.biome,
           active: gameState === 'playing',
           tension: rawTension,
           wind: windForce,
           nearAbyss: nearGap,
           boulderProx
-        });
+        };
+        audio.update(dt, online.audioState);
 
         updateHud(rawTension);
+      }
+
+      function stepWeather(dt) {
+        for (const w of weather) {
+          w.x += (w.vx + windForce * 140) * dt;
+          w.y += w.vy * dt;
+          if (w.x < -80) w.x += W + 160;
+          if (w.x > W + 80) w.x -= W + 160;
+          if (w.y > H + 40) { w.y = -40; w.x = Math.random() * W; }
+          if (w.y < -60) w.y = H + 30;
+        }
       }
 
       // =====================================================================
@@ -4209,6 +4282,335 @@
       // =====================================================================
       // 12. LEVEL SELECT UI & INPUT BINDINGS (WINDOWS + IPHONE)
       // =====================================================================
+      const ROOM_SERVER = 'https://midnight-pallbearers-room.brightpeng2020.workers.dev';
+      const ROOM_ID = /^[a-f0-9]{32}$/;
+      const onlineSounds = ['playStep', 'playJump', 'playLand', 'playCrumbleTick', 'playCrumbleCollapse', 'playCreak', 'playThud', 'playThunder', 'playAbyssFall', 'playBoneSnap', 'playSlipDrop', 'playPickup', 'playArchBonk', 'playManholeFall', 'playCheckpointBell', 'playHorrorSting', 'playWinCadence'];
+
+      for (const name of onlineSounds) {
+        const original = audio[name];
+        audio[name] = function (...args) {
+          const outermost = online.soundDepth++ === 0;
+          try { return original.apply(this, args); }
+          finally {
+            online.soundDepth--;
+            if (outermost && name !== 'playWinCadence' && online.role === 'host' && onlineCanPlay()) sendOnline({ type: 'sound', name, args });
+          }
+        };
+      }
+
+      function randomRoomToken() {
+        const bytes = new Uint8Array(16);
+        window.crypto.getRandomValues(bytes);
+        return Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
+      }
+
+      function sendOnline(message) {
+        if (!online.socket || online.socket.readyState !== 1) return;
+        if (message.type === 'state' && online.socket.bufferedAmount > 65536) return;
+        try { online.socket.send(JSON.stringify(message)); } catch (_) {}
+      }
+
+      function onlineCanPlay() {
+        return online.connected && online.peer && online.localReady && online.peerReady;
+      }
+
+      function setOnlineStatus() {
+        const status = document.getElementById('onlineStatus');
+        let message = '';
+        if (online.role) {
+          if (!online.connected) message = '正在连接房间…';
+          else if (!online.peer) message = online.role === 'host' ? '等待伙伴加入，游戏已暂停' : '等待房主连接，游戏已暂停';
+          else if (!online.localReady) message = '请返回游戏并保持横屏';
+          else if (!online.peerReady) message = '同伴暂离，游戏已暂停';
+        }
+        status.textContent = message;
+        status.classList[message ? 'remove' : 'add']('hidden');
+        const roomStatus = document.getElementById('roomStatus');
+        roomStatus.textContent = message || (online.role ? `已连接：你是 ${online.role === 'host' ? 'P1 后方' : 'P2 前方'}。` : '一人创建房间，另一人打开邀请链接加入。');
+      }
+
+      function updateOnlineAvailability(force = false) {
+        if (!online.role) return;
+        const ready = !document.hidden && !portraitBlocked &&
+          document.getElementById('levelModal').classList.contains('hidden') &&
+          document.getElementById('roomModal').classList.contains('hidden');
+        if (force || ready !== online.localReady) {
+          online.localReady = ready;
+          sendOnline({ type: 'availability', ready });
+        }
+        setOnlineStatus();
+      }
+
+      function sendOnlineInput() {
+        if (online.role !== 'guest') return;
+        sendOnline({ type: 'input', keys: { left: input.p2Left, right: input.p2Right, up: input.p2Up, down: input.p2Down } });
+      }
+
+      function clearRemoteInput() {
+        for (const suffix of ['Left', 'Right', 'Up', 'Down']) input['p2' + suffix] = false;
+        input.p2JumpBuf = 0;
+      }
+
+      function closeOnline() {
+        online.closing = true;
+        if (online.retry) clearTimeout(online.retry);
+        online.retry = null;
+        if (online.socket) online.socket.close(1000, 'Left room');
+        online.socket = null;
+        online.role = null;
+        online.room = '';
+        online.connected = online.peer = online.peerReady = online.localReady = false;
+        online.target = null;
+        online.receivedEpoch = -1;
+        clearInputs();
+        document.body.classList.remove('online-host', 'online-guest');
+        document.getElementById('inviteBox').classList.add('hidden');
+        document.getElementById('btnLeaveRoom').classList.add('hidden');
+        document.getElementById('desktopHint').innerHTML = online.localHint;
+        if (window.history && window.location) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('room');
+          window.history.replaceState(null, '', url.toString());
+        }
+        syncTouchVisibility();
+        setOnlineStatus();
+      }
+
+      function roomIdFrom(text) {
+        const trimmed = text.trim();
+        if (ROOM_ID.test(trimmed)) return trimmed;
+        try { const value = new URL(trimmed).searchParams.get('room'); return ROOM_ID.test(value || '') ? value : ''; }
+        catch (_) { return ''; }
+      }
+
+      function connectRoom(role, room) {
+        if (!ROOM_ID.test(room)) { document.getElementById('roomStatus').textContent = '请输入有效的房间码或邀请链接。'; return; }
+        if (!window.crypto?.getRandomValues) { document.getElementById('roomStatus').textContent = '请使用 HTTPS 打开游戏后再联机。'; return; }
+        if (online.role) closeOnline();
+        online.role = role;
+        online.room = room;
+        online.closing = false;
+        online.retryCount = 0;
+        online.epoch = 0;
+        online.receivedEpoch = -1;
+        let token = '';
+        try { token = sessionStorage.getItem(`midnight-room-${role}-${room}`) || ''; } catch (_) {}
+        online.token = ROOM_ID.test(token) ? token : randomRoomToken();
+        try { sessionStorage.setItem(`midnight-room-${role}-${room}`, online.token); } catch (_) {}
+        clearInputs();
+        document.body.classList.add(role === 'host' ? 'online-host' : 'online-guest');
+        document.getElementById('desktopHint').textContent = `联机 ${role === 'host' ? 'P1 后方' : 'P2 前方'}：WASD / 方向键移动、蹲下；空格跳跃；F 拾放`;
+        document.getElementById('btnLeaveRoom').classList.remove('hidden');
+        document.getElementById('inviteBox').classList[role === 'host' ? 'remove' : 'add']('hidden');
+        const invite = new URL(window.location.href);
+        invite.search = '';
+        invite.searchParams.set('room', room);
+        document.getElementById('roomLink').value = invite.toString();
+        if (window.history) window.history.replaceState(null, '', invite.toString());
+        document.getElementById('roomCode').value = room;
+        syncTouchVisibility();
+        if (role === 'host' && gameState === 'menu') {
+          try {
+            const saved = JSON.parse(sessionStorage.getItem(`midnight-state-${room}`) || 'null');
+            if (saved && Number.isInteger(saved.epoch) && Number.isInteger(saved.level) && saved.level >= 0 && saved.level < LEVEL_DEFS.length &&
+                saved.p1 && saved.p2 && saved.coffin && saved.corpse && saved.timers &&
+                ['crumbles', 'seesaws', 'bridges', 'lifts', 'checkpoints', 'boulders'].every((key) => Array.isArray(saved[key]))) {
+              loadLevel(saved.level, true);
+              online.target = saved;
+              applyOnlineState(1);
+              online.target = null;
+              online.epoch = saved.epoch + 1;
+              ({ timeTotal, spawnGrace, slowMoTimer, windGustTimer, boulderTimer, creakCd } = saved.timers);
+              cam.x = clamp((p1.x + p2.x + coffin.x) / 3 - (W / camScale) * 0.40, -240, finishX + 350 - W / camScale);
+              cam.y = (coffin.y + Math.min(p1.y, p2.y)) * 0.5 - (H / camScale) * cameraAnchorY();
+            }
+          } catch (_) {}
+        }
+        openRoomSocket();
+        setOnlineStatus();
+      }
+
+      function openRoomSocket() {
+        if (!online.role || online.closing) return;
+        const endpoint = ROOM_SERVER.replace(/^http/, 'ws') + '/room/' + online.room;
+        let socket;
+        try { socket = new WebSocket(endpoint); }
+        catch (_) { document.getElementById('roomStatus').textContent = '无法连接房间服务，请检查网络。'; return; }
+        online.socket = socket;
+        socket.addEventListener('open', () => {
+          if (online.socket !== socket) return;
+          sendOnline({ type: 'join', role: online.role, token: online.token });
+        });
+        socket.addEventListener('message', (event) => {
+          if (online.socket !== socket || typeof event.data !== 'string') return;
+          let message;
+          try { message = JSON.parse(event.data); } catch (_) { return; }
+          handleOnlineMessage(message);
+        });
+        socket.addEventListener('close', (event) => {
+          if (online.socket !== socket || online.closing) return;
+          online.connected = online.peer = online.peerReady = false;
+          clearInputs();
+          clearRemoteInput();
+          setOnlineStatus();
+          if ([4000, 4001, 4003, 4004].includes(event.code)) {
+            document.getElementById('roomModal').classList.remove('hidden');
+            document.getElementById('roomStatus').textContent = event.code === 4000 ? '房间已在另一页面接管。' : (event.code === 4001 ? '房间已有两位玩家。' : '房间不存在或已失效，请重新创建。');
+            return;
+          }
+          const delay = Math.min(10000, 1000 * 2 ** Math.min(online.retryCount++, 3));
+          online.retry = setTimeout(openRoomSocket, delay);
+        });
+      }
+
+      function handleOnlineMessage(message) {
+        if (!message || typeof message !== 'object') return;
+        if (message.type === 'joined') {
+          online.connected = true;
+          online.retryCount = 0;
+          updateOnlineAvailability(true);
+        } else if (message.type === 'presence') {
+          online.peer = online.role === 'host' ? !!message.guest : !!message.host;
+          if (!online.peer) {
+            online.peerReady = false;
+            clearInputs();
+            clearRemoteInput();
+          } else {
+            online.lastPeerAt = Date.now();
+            document.getElementById('roomModal').classList.add('hidden');
+            if (online.role === 'host' && gameState === 'menu') loadLevel(curLvIdx);
+          }
+          updateOnlineAvailability(true);
+        } else if (message.type === 'availability') {
+          online.lastPeerAt = Date.now();
+          online.peerReady = message.ready === true;
+          if (!online.peerReady && online.role === 'host') clearRemoteInput();
+          setOnlineStatus();
+        } else if (online.role === 'host' && message.type === 'input' && message.keys) {
+          online.lastPeerAt = Date.now();
+          for (const key of ['left', 'right', 'up', 'down']) input['p2' + key[0].toUpperCase() + key.slice(1)] = message.keys[key] === true && onlineCanPlay();
+        } else if (online.role === 'host' && message.type === 'action' && onlineCanPlay()) {
+          if (message.action === 'jump') input.p2JumpBuf = 0.14;
+          else if (message.action === 'act') handleBearerAction(p2);
+        } else if (online.role === 'host' && message.type === 'command') {
+          if (message.command === 'respawn') respawnAtCheckpoint();
+          else if (message.command === 'level' && Number.isInteger(message.level) && message.level >= 0 && message.level < LEVEL_DEFS.length) loadLevel(message.level);
+        } else if (online.role === 'guest' && message.type === 'state' && message.state) {
+          online.lastPeerAt = Date.now();
+          receiveOnlineState(message.state);
+        } else if (online.role === 'guest' && message.type === 'sound' && onlineSounds.includes(message.name) && Array.isArray(message.args)) {
+          audio[message.name](...message.args.slice(0, 2));
+        }
+      }
+
+      function onlineSnapshot() {
+        return {
+          epoch: online.epoch, level: curLvIdx, gameState, p1, p2, coffin,
+          corpse: { ...corpse, carriedBy: corpse.carriedBy ? corpse.carriedBy.id : null },
+          crumbles: crumbles.map((c) => ({ state: c.state, dy: c.dy, timer: c.timer, vy: c.vy })),
+          seesaws: seesaws.map((s) => ({ angle: s.angle, angVel: s.angVel })),
+          bridges: bridges.map((b) => ({ sway: b.sway, swayVel: b.swayVel })),
+          lifts: lifts.map((l) => ({ y: l.y, prevY: l.prevY })),
+          checkpoints: checkpoints.map((c) => c.lit), boulders,
+          activeCp, pendingFail, levelElapsed, respawnsCount, spillCount, windForce,
+          timers: { timeTotal, spawnGrace, slowMoTimer, windGustTimer, boulderTimer, creakCd },
+          audio: online.audioState,
+          resultTitle: document.getElementById('resTitle').textContent,
+          resultSub: document.getElementById('resSub').textContent,
+        };
+      }
+
+      function receiveOnlineState(state) {
+        if (!Number.isInteger(state.level) || state.level < 0 || state.level >= LEVEL_DEFS.length ||
+            !Number.isInteger(state.epoch) || !state.p1 || !state.p2 || !state.coffin || !state.corpse ||
+            !Array.isArray(state.corpse.nodes) || !Array.isArray(state.crumbles) || !Array.isArray(state.seesaws) ||
+            !Array.isArray(state.bridges) || !Array.isArray(state.lifts) || !Array.isArray(state.checkpoints) || !Array.isArray(state.boulders)) return;
+        if (online.receivedEpoch !== state.epoch || curLvIdx !== state.level) {
+          loadLevel(state.level, true);
+          online.receivedEpoch = state.epoch;
+          online.target = state;
+          applyOnlineState(1);
+        } else {
+          online.target = state;
+        }
+      }
+
+      function applyOnlineState(amount) {
+        const state = online.target;
+        if (!state || !p1 || !p2 || !coffin || !corpse) return;
+        const smooth = new Set(['x', 'y', 'angle', 'walkPhase', 'crouch', 'armLift', 'rot']);
+        function merge(target, source) {
+          for (const [key, value] of Object.entries(source)) {
+            if (smooth.has(key) && Number.isFinite(value) && Number.isFinite(target[key])) {
+              target[key] = Math.abs(target[key] - value) > 150 ? value : lerp(target[key], value, amount);
+            } else target[key] = value;
+          }
+        }
+        merge(p1, state.p1); merge(p2, state.p2); merge(coffin, state.coffin);
+        const { nodes, carriedBy, ...body } = state.corpse;
+        Object.assign(corpse, body);
+        nodes.forEach((node, i) => { if (corpse.nodes[i]) merge(corpse.nodes[i], node); });
+        corpse.carriedBy = carriedBy === 1 ? p1 : (carriedBy === 2 ? p2 : null);
+        for (const [local, remote] of [[crumbles, state.crumbles], [seesaws, state.seesaws], [bridges, state.bridges], [lifts, state.lifts]]) {
+          remote.forEach((item, i) => { if (local[i]) merge(local[i], item); });
+        }
+        state.checkpoints.forEach((lit, i) => { if (checkpoints[i]) checkpoints[i].lit = !!lit; });
+        if (boulders.length !== state.boulders.length) boulders = state.boulders.map((item) => ({ ...item }));
+        else state.boulders.forEach((item, i) => merge(boulders[i], item));
+        activeCp = state.activeCp;
+        pendingFail = state.pendingFail;
+        levelElapsed = state.levelElapsed;
+        respawnsCount = state.respawnsCount;
+        spillCount = state.spillCount;
+        windForce = state.windForce;
+
+        if (state.gameState === 'won' && gameState !== 'won') handleVictory();
+        else if (state.gameState === 'lost' && gameState !== 'lost') showFailModal(state.resultTitle || '护送失败', state.resultSub || '请与同伴重新尝试。');
+        else if (state.gameState === 'playing' && gameState !== 'playing') {
+          gameState = 'playing';
+          document.getElementById('resultModal').classList.add('hidden');
+        }
+      }
+
+      function updateOnline(dt) {
+        if (!online.role) return;
+        online.heartbeatTimer += dt;
+        if (online.heartbeatTimer >= 1) { online.heartbeatTimer = 0; updateOnlineAvailability(true); }
+        if (online.peer && online.peerReady && Date.now() - online.lastPeerAt > 3000) {
+          online.peerReady = false;
+          if (online.role === 'host') clearRemoteInput();
+          setOnlineStatus();
+        }
+        if (online.role === 'host' && online.connected && online.peer && p1 && p2 && coffin && corpse) {
+          online.sendTimer += dt;
+          if (online.sendTimer >= 0.08) {
+            online.sendTimer = 0;
+            const state = onlineSnapshot();
+            sendOnline({ type: 'state', state });
+            online.saveTimer += 0.08;
+            if (online.saveTimer >= 1) {
+              online.saveTimer = 0;
+              try { sessionStorage.setItem(`midnight-state-${online.room}`, JSON.stringify(state)); } catch (_) {}
+            }
+          }
+        } else if (online.role === 'guest') {
+          online.inputTimer += dt;
+          if (online.inputTimer >= 0.4) { online.inputTimer = 0; sendOnlineInput(); }
+          if (online.target) {
+            applyOnlineState(Math.min(1, dt * 18));
+            if (onlineCanPlay()) stepWeather(dt);
+            const viewW = W / camScale, viewH = H / camScale;
+            const targetX = clamp((p1.x + p2.x + coffin.x) / 3 - viewW * 0.40, -240, finishX + 350 - viewW);
+            const targetY = (coffin.y + Math.min(p1.y, p2.y)) * 0.5 - viewH * cameraAnchorY();
+            cam.x = lerp(cam.x, targetX, Math.min(1, dt * 6.5));
+            cam.y = lerp(cam.y, targetY, Math.min(1, dt * 5.2));
+            const audioState = online.target.audio;
+            if (audioState) audio.update(dt, { ...audioState, active: onlineCanPlay() && gameState === 'playing' });
+            updateHud(audioState?.tension ?? 0.1);
+          }
+        }
+      }
+
       function renderLevelList() {
         const body = document.getElementById('levelBody');
         body.innerHTML = '';
@@ -4262,10 +4664,33 @@
         });
       }
 
+      function onlineControl(action, down) {
+        const prefix = online.role === 'host' ? 'p1' : 'p2';
+        if (['Left', 'Right', 'Up', 'Down'].includes(action)) {
+          input[prefix + action] = down && onlineCanPlay();
+          if (online.role === 'guest') sendOnlineInput();
+        } else if (down && onlineCanPlay()) {
+          if (online.role === 'guest') sendOnline({ type: 'action', action: action === 'Jump' ? 'jump' : 'act' });
+          else if (action === 'Jump') input.p1JumpBuf = 0.14;
+          else if (action === 'Act') handleBearerAction(p1);
+        }
+      }
+
+      function handleOnlineKey(e, down) {
+        const keys = { KeyA: 'Left', ArrowLeft: 'Left', KeyD: 'Right', ArrowRight: 'Right', KeyW: 'Up', ArrowUp: 'Up', KeyS: 'Down', ArrowDown: 'Down', Space: 'Jump', KeyE: 'Jump', Enter: 'Jump', ShiftRight: 'Jump', KeyL: 'Jump', KeyF: 'Act', KeyK: 'Act' };
+        const action = keys[e.code];
+        if (!action) return false;
+        e.preventDefault();
+        if (!e.repeat || ['Left', 'Right', 'Up', 'Down'].includes(action)) onlineControl(action, down);
+        return true;
+      }
+
       // Keyboard Events (Windows / Desktop)
       window.addEventListener('keydown', (e) => {
+        if (e.target?.closest?.('input, button')) return;
         if (portraitBlocked) return;
         if (!document.getElementById('levelModal').classList.contains('hidden') && e.code !== 'Escape') return;
+        if (online.role && handleOnlineKey(e, true)) return;
         if (['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
         if (e.code === 'KeyA') input.p1Left = true;
         else if (e.code === 'KeyD') input.p1Right = true;
@@ -4289,10 +4714,12 @@
           const lm = document.getElementById('levelModal');
           if (lm.classList.contains('hidden')) { renderLevelList(); lm.classList.remove('hidden'); }
           else lm.classList.add('hidden');
+          updateOnlineAvailability();
         }
       });
 
       window.addEventListener('keyup', (e) => {
+        if (online.role && handleOnlineKey(e, false)) return;
         if (e.code === 'KeyA') input.p1Left = false;
         else if (e.code === 'KeyD') input.p1Right = false;
         else if (e.code === 'KeyW') input.p1Up = false;
@@ -4308,6 +4735,7 @@
         const ctrl = btn.getAttribute('data-ctrl');
         btn.addEventListener('pointerdown', (ev) => {
           if (portraitBlocked || gameState !== 'playing' || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+          if (online.role && (!onlineCanPlay() || !ctrl.startsWith(online.role === 'host' ? 'p1' : 'p2'))) return;
           ev.preventDefault();
           audio.init();
           releasePointer(ev.pointerId);
@@ -4316,7 +4744,8 @@
           try { btn.setPointerCapture(ev.pointerId); } catch (_) {}
           btn.classList.add('active');
           if (alreadyHeld) return;
-          if (ctrl === 'p1Jump') input.p1JumpBuf = 0.14;
+          if (online.role) onlineControl(ctrl.slice(2), true);
+          else if (ctrl === 'p1Jump') input.p1JumpBuf = 0.14;
           else if (ctrl === 'p2Jump') input.p2JumpBuf = 0.14;
           else if (ctrl === 'p1Act') handleBearerAction(p1);
           else if (ctrl === 'p2Act') handleBearerAction(p2);
@@ -4326,9 +4755,9 @@
       });
       ['pointerup', 'pointercancel'].forEach((type) => window.addEventListener(type, (ev) => releasePointer(ev.pointerId)));
       window.addEventListener('blur', clearInputs);
-      document.addEventListener('visibilitychange', () => { if (document.hidden) clearInputs(); });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) clearInputs(); updateOnlineAvailability(); });
       ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'dblclick'].forEach((type) => {
-        document.addEventListener(type, (ev) => ev.preventDefault(), { passive: false });
+        document.addEventListener(type, (ev) => { if (!ev.target?.closest?.('input')) ev.preventDefault(); }, { passive: false });
       });
       document.addEventListener('touchmove', (ev) => { if (ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
 
@@ -4338,13 +4767,16 @@
         audio.init();
         renderLevelList();
         document.getElementById('levelModal').classList.remove('hidden');
+        updateOnlineAvailability();
       };
       document.getElementById('btnLevels').onclick = () => {
         renderLevelList();
         document.getElementById('levelModal').classList.remove('hidden');
+        updateOnlineAvailability();
       };
       document.getElementById('btnCloseLevels').onclick = () => {
         document.getElementById('levelModal').classList.add('hidden');
+        updateOnlineAvailability();
       };
       document.getElementById('btnBgm').onclick = () => {
         audio.init();
@@ -4367,7 +4799,40 @@
         document.getElementById('resultModal').classList.add('hidden');
         renderLevelList();
         document.getElementById('levelModal').classList.remove('hidden');
+        updateOnlineAvailability();
       };
+
+      online.localHint = document.getElementById('desktopHint').innerHTML;
+      const openRoomModal = () => { document.getElementById('roomModal').classList.remove('hidden'); updateOnlineAvailability(); };
+      document.getElementById('btnOnline').onclick = openRoomModal;
+      document.getElementById('btnRoom').onclick = openRoomModal;
+      document.getElementById('btnCloseRoom').onclick = () => { document.getElementById('roomModal').classList.add('hidden'); updateOnlineAvailability(); };
+      document.getElementById('btnLeaveRoom').onclick = () => { closeOnline(); document.getElementById('roomModal').classList.add('hidden'); };
+      document.getElementById('btnCreateRoom').onclick = () => {
+        audio.init();
+        if (!window.crypto?.getRandomValues) { document.getElementById('roomStatus').textContent = '请使用 HTTPS 打开游戏后再联机。'; return; }
+        connectRoom('host', randomRoomToken());
+      };
+      document.getElementById('btnJoinRoom').onclick = () => {
+        audio.init();
+        const room = roomIdFrom(document.getElementById('roomCode').value);
+        let role = 'guest';
+        try { if (sessionStorage.getItem(`midnight-room-host-${room}`)) role = 'host'; } catch (_) {}
+        connectRoom(role, room);
+      };
+      document.getElementById('btnCopyRoom').onclick = async () => {
+        const field = document.getElementById('roomLink');
+        try { await navigator.clipboard.writeText(field.value); document.getElementById('roomStatus').textContent = '邀请链接已复制，发给伙伴即可。'; }
+        catch (_) { field.focus(); field.select(); document.getElementById('roomStatus').textContent = '请复制上方邀请链接发给伙伴。'; }
+      };
+      if (window.location) {
+        const invited = new URL(window.location.href).searchParams.get('room');
+        if (ROOM_ID.test(invited || '')) {
+          document.getElementById('roomCode').value = invited;
+          document.getElementById('roomModal').classList.remove('hidden');
+          document.getElementById('roomStatus').textContent = '收到房间邀请，请点击加入房间。';
+        }
+      }
 
       // Responsive Canvas Resize
       function resizeCanvas() {
@@ -4379,6 +4844,7 @@
         portraitBlocked = isTouchDevice && W < H && W <= 700;
         document.getElementById('rotateOverlay').classList[portraitBlocked ? 'remove' : 'add']('hidden');
         if (resized) clearInputs();
+        updateOnlineAvailability();
         canvas.width = Math.floor(W * dpr);
         canvas.height = Math.floor(H * dpr);
         if (weather.length === 0) initWeather(BIOMES[LEVEL_DEFS[curLvIdx].biome]);
@@ -4404,9 +4870,26 @@
           accum -= FIXED_DT;
         }
 
+        updateOnline(frameDt);
         render();
         requestAnimationFrame(mainLoop);
       }
+
+      window.render_game_to_text = () => JSON.stringify({
+        mode: online.role ? 'online' : 'local', role: online.role, connected: online.connected,
+        peer: online.peer, ready: online.role ? onlineCanPlay() : true, gameState, level: curLvIdx + 1,
+        p1: p1 && { x: p1.x, y: p1.y, holding: p1.holding },
+        p2: p2 && { x: p2.x, y: p2.y, holding: p2.holding },
+        coffin: coffin && { x: coffin.x, y: coffin.y, angle: coffin.angle },
+        corpse: corpse && { inCoffin: corpse.inCoffin, integrity: corpse.integrity },
+        controls: { p1Left: input.p1Left, p1Right: input.p1Right, p2Left: input.p2Left, p2Right: input.p2Right },
+        elapsed: levelElapsed,
+      });
+      window.advanceTime = (ms) => {
+        const count = Math.max(1, Math.ceil(ms / (FIXED_DT * 1000)));
+        for (let i = 0; i < count; i++) { stepPhysics(FIXED_DT); updateOnline(FIXED_DT); }
+        render();
+      };
 
       window.onload = function () {
         buildTextures();
