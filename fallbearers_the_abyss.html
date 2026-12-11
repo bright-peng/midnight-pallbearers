@@ -10,6 +10,7 @@
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
       user-select: none;
       -webkit-user-select: none;
     }
@@ -33,6 +34,7 @@
       width: 100%;
       height: 100dvh;
       touch-action: none;
+      filter: grayscale(1);
     }
 
     /* ===== SLIM TOP HUD WITH ELEVATION MINIMAP ===== */
@@ -41,7 +43,7 @@
       top: 0; left: 0; right: 0;
       z-index: 20;
       pointer-events: none;
-      padding: max(6px, env(safe-area-inset-top)) 10px 4px;
+      padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -257,6 +259,7 @@
       align-items: center;
       gap: 10px;
       white-space: nowrap;
+      max-width: calc(100vw - 20px);
     }
     kbd {
       background: #23252f;
@@ -274,21 +277,22 @@
       bottom: 0; left: 0; right: 0;
       z-index: 25;
       pointer-events: none;
-      padding: 0 12px max(12px, env(safe-area-inset-bottom));
+      padding: 0 max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
       display: none;
       justify-content: space-between;
       align-items: flex-end;
+      gap: 16px;
     }
     .touch-cluster {
       pointer-events: auto;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
     }
     .touch-header {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 10px;
     }
     .touch-tag {
       font-size: 10px;
@@ -301,16 +305,16 @@
     .touch-row {
       display: flex;
       align-items: flex-end;
-      gap: 6px;
+      gap: 10px;
     }
     .touch-col {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 8px;
     }
     .t-btn {
-      width: 54px;
-      height: 54px;
+      width: 58px;
+      height: 58px;
       border-radius: 14px;
       background: radial-gradient(circle at 35% 30%, rgba(38, 41, 50, 0.72), rgba(12, 14, 19, 0.84));
       border: 1.5px solid rgba(182, 148, 86, 0.42);
@@ -323,10 +327,10 @@
       box-shadow: 0 4px 14px rgba(0,0,0,0.65);
       touch-action: none;
     }
-    .t-btn.sm { width: 46px; height: 42px; border-radius: 11px; }
+    .t-btn.sm { width: 50px; height: 44px; border-radius: 11px; }
     .t-btn.jump {
       width: auto;
-      height: 36px;
+      height: 42px;
       padding: 0 14px;
       border-radius: 11px;
       flex-direction: row;
@@ -348,7 +352,7 @@
     }
     .t-btn.act {
       width: auto;
-      height: 36px;
+      height: 42px;
       padding: 0 11px;
       border-radius: 11px;
       flex-direction: row;
@@ -374,9 +378,23 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     }
     .modal-bg.hidden { display: none; }
+
+    #rotateOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #111;
+      color: #f0f0f0;
+      text-align: center;
+    }
+    #rotateOverlay.hidden { display: none; }
 
     .modal-card {
       width: 100%;
@@ -464,14 +482,17 @@
       .minimap-wrap { grid-column: 1 / 3; grid-row: 2; width: 100%; min-width: 0; max-width: none; }
       #statusPanel { grid-column: 3; grid-row: 2; justify-self: end; }
       #hudTop .hud-row > div:last-child { grid-column: 3; grid-row: 1; justify-self: end; }
-      .touch-header { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 4px; }
+    }
+
+    @media (max-width: 540px) and (orientation: portrait) {
+      .touch-header { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 8px; }
       .touch-header .touch-tag { order: -1; grid-column: 1 / -1; text-align: center; }
       .touch-header .t-btn { width: 100%; padding: 0 4px; }
     }
 
     @media (max-width: 380px) {
-      #touchControls { padding-left: 8px; padding-right: 8px; }
-      .touch-row { gap: 4px; }
+      #touchControls { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+      .touch-row { gap: 8px; }
       .t-btn { width: 48px; }
       .t-btn.sm { width: 44px; }
     }
@@ -481,6 +502,30 @@
       #startModal .ctrl-box { margin: 6px 0; padding: 6px 10px; line-height: 1.35; }
     }
 
+    @media (orientation: landscape) and (max-height: 500px) {
+      .hud-row { display: flex; }
+      .hud-panel { padding: 3px 5px; gap: 4px; }
+      .minimap-wrap { width: auto; min-width: 70px; max-width: 220px; }
+      .minimap-meta { font-size: 9px; gap: 2px; }
+      #minimapCanvas { height: 18px; }
+      .stat-box { gap: 3px; }
+      .stat-col { min-width: 25px; }
+      .stat-k { font-size: 8px; }
+      .stat-v { font-size: 10px; }
+      #hudTop .vic-btn { padding: 4px 6px; font-size: 10px; }
+      .touch-tag { font-size: 9px; padding: 2px 5px; }
+      .touch-header { gap: 8px; }
+    }
+
+    @media (orientation: landscape) and (max-width: 600px) {
+      .touch-row { gap: 8px; }
+      .t-btn { width: 52px; height: 54px; }
+      .t-btn.sm { width: 46px; height: 42px; }
+      .t-btn.jump, .t-btn.act { padding: 0 7px; font-size: 11px; }
+      #toastBox { top: 48px; }
+      .gore-toast, .cp-toast { max-width: calc(100vw - 32px); font-size: 11px; padding: 3px 9px; white-space: normal; text-align: center; }
+    }
+
     @media (max-width: 540px), (max-height: 500px) {
       #startModal .start-actions { position: sticky; bottom: -12px; padding: 4px 0 12px; margin-bottom: -12px; background: #0a0b0f; }
     }
@@ -488,6 +533,9 @@
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
+  <div id="rotateOverlay" class="hidden" role="status" aria-live="polite">
+    <div><div style="font-size:52px; margin-bottom:12px;">↻</div><h2>请横屏游玩</h2><p style="margin-top:10px; color:#bdbdbd;">旋转手机，视野更宽，操作更方便。</p></div>
+  </div>
 
   <!-- ===== TOP HUD WITH ELEVATION PROFILE MINIMAP ===== -->
   <div id="hudTop">
@@ -1338,13 +1386,13 @@
 
       function buildTextures() {
         Tex.oak = makePattern(64, (c, s) => {
-          c.fillStyle = '#362013';
+          c.fillStyle = '#454545';
           c.fillRect(0, 0, s, s);
           for (let y = 0; y < s; y += 3) {
-            c.fillStyle = y % 6 === 0 ? 'rgba(18, 9, 4, 0.42)' : 'rgba(92, 58, 32, 0.22)';
+            c.fillStyle = y % 6 === 0 ? 'rgba(5, 5, 5, 0.42)' : 'rgba(190, 190, 190, 0.12)';
             c.fillRect(0, y, s, 1.5);
           }
-          c.strokeStyle = 'rgba(12, 6, 2, 0.35)';
+          c.strokeStyle = 'rgba(8, 8, 8, 0.48)';
           c.lineWidth = 1;
           c.beginPath();
           c.moveTo(0, 20); c.bezierCurveTo(22, 16, 42, 26, s, 20);
@@ -1353,9 +1401,9 @@
         });
 
         Tex.velvet = makePattern(32, (c, s) => {
-          c.fillStyle = '#420a14';
+          c.fillStyle = '#292929';
           c.fillRect(0, 0, s, s);
-          c.fillStyle = 'rgba(110, 18, 34, 0.28)';
+          c.fillStyle = 'rgba(180, 180, 180, 0.13)';
           for (let i = 0; i < 24; i++) c.fillRect((i * 13) % s, (i * 7) % s, 3, 2);
         });
 
@@ -1496,7 +1544,8 @@
       // =====================================================================
       // 3. GLOBAL GAME STATE & INPUTS
       // =====================================================================
-      let W = 1280, H = 720, dpr = 1;
+      let W = 1280, H = 720, dpr = 1, camScale = 1;
+      let portraitBlocked = false;
       let curLvIdx = 0;
       let gameState = 'menu'; // 'menu' | 'playing' | 'won' | 'lost'
       let timeTotal = 0;
@@ -1550,6 +1599,27 @@
         p1Left: false, p1Right: false, p1Up: false, p1Down: false, p1JumpBuf: 0,
         p2Left: false, p2Right: false, p2Up: false, p2Down: false, p2JumpBuf: 0
       };
+      const activePointers = new Map();
+
+      function releasePointer(pointerId) {
+        const held = activePointers.get(pointerId);
+        if (!held) return;
+        activePointers.delete(pointerId);
+        if (![...activePointers.values()].some((item) => item.ctrl === held.ctrl)) {
+          held.btn.classList.remove('active');
+          if (Object.prototype.hasOwnProperty.call(input, held.ctrl)) input[held.ctrl] = false;
+        }
+      }
+
+      function clearInputs() {
+        for (const key of Object.keys(input)) input[key] = key.endsWith('JumpBuf') ? 0 : false;
+        const pointers = [...activePointers];
+        activePointers.clear();
+        for (const [id, held] of pointers) {
+          held.btn.classList.remove('active');
+          try { if (held.btn.hasPointerCapture(id)) held.btn.releasePointerCapture(id); } catch (_) {}
+        }
+      }
 
       const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
       let showTouch = isTouchDevice;
@@ -1557,6 +1627,10 @@
       function syncTouchVisibility() {
         document.getElementById('touchControls').style.display = showTouch ? 'flex' : 'none';
         document.getElementById('desktopHint').style.display = showTouch ? 'none' : 'flex';
+      }
+
+      function cameraAnchorY() {
+        return isTouchDevice && H < 500 ? (H < 360 ? 0.40 : 0.45) : 0.54;
       }
 
       // =====================================================================
@@ -1656,12 +1730,16 @@
         }
 
         function addMournerCluster(baseX, baseY, count) {
+          let lastType = -1;
           for (let i = 0; i < count; i++) {
+            const variant = Math.floor(rng() * 4);
+            const type = variant === lastType ? (variant + 1) % 4 : variant;
+            lastType = type;
             mourners.push({
               x: baseX + i * 44 + (rng() - 0.5) * 12,
               y: baseY,
-              type: Math.floor(rng() * 3), // 0: gentleman top-hat, 1: veiled widow, 2: old elder
-              height: 78 + rng() * 14,
+              type,
+              height: 108 + rng() * 20,
               facing: rng() < 0.5 ? 1 : -1
             });
           }
@@ -1670,6 +1748,8 @@
         // Starting funeral courtyard
         addSeg(620, cy, baseSurf);
         addMournerCluster(250, cy, 3);
+        mourners[0].type = 0; mourners[1].type = 1; mourners[2].type = 2;
+        mourners.push({ x: 382, y: cy, type: 3, height: 116, facing: 1 });
 
         let nextCpX = lv.boss ? 2850 : 2350;
         let cpCount = 0;
@@ -2060,8 +2140,8 @@
           s.angle = 0; s.angVel = 0;
         }
         boulders = [];
-        cam.x = coffin.x - W * 0.36;
-        cam.y = coffin.y - H * 0.56;
+        cam.x = coffin.x - (W / camScale) * 0.36;
+        cam.y = (coffin.y + Math.min(p1.y, p2.y)) * 0.5 - (H / camScale) * cameraAnchorY();
       }
 
       function initWeather(biome) {
@@ -2722,7 +2802,7 @@
         if (corpse.inCoffin && !nowInCoffin && spawnGrace <= 0) {
           corpse.spilled = true;
           spillCount++;
-          showToast('😱 遗体颠出棺材了！按 F 或 K 松手拾取放回！', 'gore-toast');
+          showToast('颠勺~翻面！遗体掉出，按 F 或 K 拾起！', 'gore-toast');
         }
         corpse.inCoffin = nowInCoffin;
 
@@ -2734,7 +2814,7 @@
       }
 
       function stepPhysics(dt) {
-        if (gameState !== 'playing' || !document.getElementById('levelModal').classList.contains('hidden')) return;
+        if (gameState !== 'playing' || portraitBlocked || document.hidden || !document.getElementById('levelModal').classList.contains('hidden')) return;
         const lv = LEVEL_DEFS[curLvIdx];
         const biome = BIOMES[lv.biome];
 
@@ -2935,8 +3015,9 @@
         }
 
         // 9. Smooth Camera Tracking
-        const targetCamX = clamp((p1.x + p2.x + coffin.x) / 3 - W * 0.40, -240, finishX + 350 - W);
-        const targetCamY = (coffin.y + Math.min(p1.y, p2.y)) * 0.5 - H * 0.54;
+        const viewW = W / camScale, viewH = H / camScale;
+        const targetCamX = clamp((p1.x + p2.x + coffin.x) / 3 - viewW * 0.40, -240, finishX + 350 - viewW);
+        const targetCamY = (coffin.y + Math.min(p1.y, p2.y)) * 0.5 - viewH * cameraAnchorY();
         cam.x = lerp(cam.x, targetCamX, Math.min(1, dt * 6.5));
         cam.y = lerp(cam.y, targetCamY, Math.min(1, dt * 5.2));
 
@@ -3158,74 +3239,185 @@
       }
 
       function drawBackground(biome) {
-        // Sky gradient
         const grad = ctx.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, biome.skyTop);
-        grad.addColorStop(1, biome.skyBot);
+        grad.addColorStop(0, biome.id === 'storm' ? '#737373' : '#898989');
+        grad.addColorStop(0.65, '#747474');
+        grad.addColorStop(1, '#555555');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
 
-        // Eerie Pale Moon (or Blood Moon in Level 24!)
-        const isBloodMoon = LEVEL_DEFS[curLvIdx].id === 24;
-        const moonX = W * 0.78 - (cam.x * 0.015) % 240;
-        const moonY = H * 0.19;
-        const mGlow = ctx.createRadialGradient(moonX, moonY, 10, moonX, moonY, 130);
-        mGlow.addColorStop(0, isBloodMoon ? 'rgba(220, 38, 38, 0.55)' : 'rgba(220, 226, 238, 0.38)');
-        mGlow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = mGlow;
-        ctx.fillRect(moonX - 140, moonY - 140, 280, 280);
-        ctx.fillStyle = isBloodMoon ? '#b91c1c' : '#d8dde8';
-        ctx.beginPath();
-        ctx.arc(moonX, moonY, 32, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.save();
+        ctx.strokeStyle = 'rgba(235,235,235,0.08)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 34; i++) {
+          const x = ((i * 137 - cam.x * 0.08) % (W + 180) + W + 180) % (W + 180) - 90;
+          const y = (i * 67) % Math.max(1, H);
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 28 + (i % 5) * 9, y - 2); ctx.stroke();
+        }
+        ctx.restore();
+      }
 
-        // Far parallax gothic silhouette hills / spires
-        const pOff = -(cam.x * 0.18) % 360;
-        ctx.fillStyle = 'rgba(8, 10, 15, 0.65)';
+      function drawGasLamp(x, y) {
+        ctx.save();
+        ctx.translate(x, y);
+        const glow = ctx.createRadialGradient(0, -190, 2, 0, -190, 82);
+        glow.addColorStop(0, 'rgba(255,255,255,0.48)');
+        glow.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(0, -190, 82, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#171717';
+        ctx.strokeStyle = '#080808';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(0, H);
-        for (let sx = pOff - 360; sx <= W + 360; sx += 90) {
-          const idx = Math.round((sx - pOff) / 90);
-          const ridgeY = H * 0.62 + Math.sin(idx * 1.1) * 48 + Math.cos(idx * 2.3) * 26;
-          ctx.lineTo(sx, ridgeY);
-          // Occasional Gothic spire in town/storm
-          if ((biome.id === 'town' || biome.id === 'storm') && Math.abs(idx) % 4 === 1) {
-            ctx.lineTo(sx + 18, ridgeY - 82);
-            ctx.lineTo(sx + 36, ridgeY);
+        ctx.moveTo(-9, 0); ctx.lineTo(-8, -8); ctx.lineTo(-4, -13); ctx.lineTo(-3, -168);
+        ctx.lineTo(3, -168); ctx.lineTo(4, -13); ctx.lineTo(8, -8); ctx.lineTo(9, 0);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#777'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-1, -164); ctx.lineTo(-1, -13); ctx.stroke();
+        ctx.strokeStyle = '#101010'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-12, -168); ctx.quadraticCurveTo(0, -160, 12, -168); ctx.stroke();
+
+        ctx.fillStyle = '#202020'; ctx.strokeStyle = '#090909'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-14, -211); ctx.lineTo(14, -211); ctx.lineTo(10, -174);
+        ctx.lineTo(-10, -174); ctx.closePath(); ctx.fill(); ctx.stroke();
+        const glass = ctx.createLinearGradient(0, -207, 0, -177);
+        glass.addColorStop(0, '#eeeeee'); glass.addColorStop(1, '#aaaaaa');
+        ctx.fillStyle = glass;
+        ctx.beginPath(); ctx.moveTo(-9, -206); ctx.lineTo(9, -206); ctx.lineTo(6, -178);
+        ctx.lineTo(-6, -178); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#202020'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, -207); ctx.lineTo(0, -178); ctx.stroke();
+        ctx.fillStyle = '#111';
+        ctx.beginPath(); ctx.moveTo(-18, -211); ctx.quadraticCurveTo(0, -216, 18, -211);
+        ctx.lineTo(14, -214); ctx.lineTo(5, -216); ctx.lineTo(2, -225); ctx.lineTo(-2, -225);
+        ctx.lineTo(-5, -216); ctx.lineTo(-14, -214); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-13, -211); ctx.bezierCurveTo(-25, -209, -24, -221, -21, -219);
+        ctx.moveTo(13, -211); ctx.bezierCurveTo(25, -209, 24, -221, 21, -219); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -228, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawStreetDetails() {
+        const viewL = cam.x - 180, viewR = cam.x + W / camScale + 180;
+        ctx.save();
+        for (const span of spans) {
+          const pts = span.pts;
+          if (pts[pts.length - 1].x < viewL || pts[0].x > viewR) continue;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i], b = pts[i + 1], dx = b.x - a.x;
+            if (dx < 24 || b.x < viewL || a.x > viewR) continue;
+            const from = Math.max(a.x, viewL), to = Math.min(b.x, viewR);
+            const groundY = (x) => lerp(a.y, b.y, (x - a.x) / dx);
+            ctx.strokeStyle = 'rgba(20,20,20,0.72)'; ctx.lineWidth = 2;
+            for (const h of [30, 67]) {
+              ctx.beginPath(); ctx.moveTo(from, groundY(from) - h); ctx.lineTo(to, groundY(to) - h); ctx.stroke();
+            }
+            for (let x = Math.ceil(from / 28) * 28; x <= to; x += 28) {
+              const y = groundY(x);
+              ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y - 94); ctx.stroke();
+              ctx.fillStyle = '#181818';
+              ctx.beginPath(); ctx.moveTo(x, y - 103); ctx.lineTo(x - 4, y - 94);
+              ctx.lineTo(x, y - 88); ctx.lineTo(x + 4, y - 94); ctx.closePath(); ctx.fill();
+            }
+            for (let x = Math.ceil(from / 560) * 560; x <= to; x += 560) {
+              if (!archways.some((ar) => Math.abs(ar.x - x) < 110)) drawGasLamp(x, groundY(x));
+            }
           }
         }
-        ctx.lineTo(W + 360, H);
-        ctx.closePath();
-        ctx.fill();
+        ctx.restore();
+      }
 
-        // Mid parallax iron cemetery fence & glowing Victorian gas lamps
-        const fOff = -(cam.x * 0.55) % 420;
-        const fenceBase = H * 0.78;
-        ctx.strokeStyle = 'rgba(18, 20, 28, 0.75)';
-        ctx.lineWidth = 2;
-        for (let fx = fOff - 420; fx <= W + 420; fx += 24) {
-          ctx.beginPath();
-          ctx.moveTo(fx, fenceBase + 50);
-          ctx.lineTo(fx, fenceBase - 44);
+      function inkNoise(value) {
+        const n = Math.sin(value * 12.9898 + 78.233) * 43758.5453;
+        return n - Math.floor(n);
+      }
+
+      function drawMourner(m, shocked) {
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        const scale = m.height / 118;
+        ctx.scale(scale * m.facing, scale);
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.strokeStyle = '#101010'; ctx.lineWidth = 1.7;
+
+        if (m.type === 1 || m.type === 3) {
+          ctx.fillStyle = '#292929';
+          ctx.beginPath(); ctx.moveTo(-12, -67); ctx.quadraticCurveTo(-20, -57, -17, -37);
+          ctx.lineTo(-27, -2); ctx.quadraticCurveTo(0, 3, 27, -2); ctx.lineTo(17, -37);
+          ctx.quadraticCurveTo(20, -57, 12, -67); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#747474'; ctx.lineWidth = 0.9;
+          ctx.beginPath(); ctx.moveTo(-8, -40); ctx.lineTo(-15, -5); ctx.moveTo(0, -39); ctx.lineTo(0, -3);
+          ctx.moveTo(9, -40); ctx.lineTo(16, -5); ctx.moveTo(-12, -62); ctx.quadraticCurveTo(0, -49, 12, -62); ctx.stroke();
+          ctx.strokeStyle = '#111'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(-12, -59); ctx.quadraticCurveTo(-15, -42, -3, -37); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(12, -59);
+          if (m.type === 3) ctx.quadraticCurveTo(19, -69, 10, -80);
+          else ctx.quadraticCurveTo(15, -42, 3, -37);
           ctx.stroke();
+          ctx.fillStyle = '#dedede'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1;
+          if (m.type === 3) {
+            ctx.beginPath(); ctx.moveTo(5, -84); ctx.lineTo(15, -82); ctx.lineTo(12, -72); ctx.lineTo(4, -75); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(7, -81); ctx.lineTo(10, -77); ctx.lineTo(13, -79); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.ellipse(0, -37, 6, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+          ctx.fillStyle = '#181818';
+          ctx.beginPath(); ctx.ellipse(0, -86, 15, 18, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.strokeStyle = '#111'; ctx.lineWidth = 8;
+          ctx.beginPath(); ctx.moveTo(-6, -33); ctx.lineTo(-8, -4); ctx.lineTo(-13, -2);
+          ctx.moveTo(6, -33); ctx.lineTo(8, -4); ctx.lineTo(13, -2); ctx.stroke();
+          ctx.fillStyle = '#202020'; ctx.strokeStyle = '#080808'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(-14, -67); ctx.lineTo(14, -67); ctx.lineTo(17, -8);
+          ctx.lineTo(2, -5); ctx.lineTo(0, -20); ctx.lineTo(-2, -5); ctx.lineTo(-17, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#d4d4d4';
+          ctx.beginPath(); ctx.moveTo(-5, -66); ctx.lineTo(5, -66); ctx.lineTo(2, -43); ctx.lineTo(-2, -43); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#858585'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(-13, -65); ctx.lineTo(-6, -49); ctx.lineTo(-1, -43);
+          ctx.moveTo(13, -65); ctx.lineTo(6, -49); ctx.lineTo(1, -43); ctx.stroke();
+          ctx.fillStyle = '#ddd'; for (let y = -43; y < -19; y += 8) { ctx.beginPath(); ctx.arc(2, y, 1, 0, Math.PI * 2); ctx.fill(); }
+          ctx.strokeStyle = '#111'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(-12, -60); ctx.lineTo(-15, -35); ctx.lineTo(-8, -28);
+          ctx.moveTo(12, -60); ctx.lineTo(15, -35); ctx.lineTo(8, -28); ctx.stroke();
+          ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(-8, -28, 3, 0, Math.PI * 2); ctx.arc(8, -28, 3, 0, Math.PI * 2); ctx.fill();
         }
-        for (let lx = fOff - 420; lx <= W + 420; lx += 420) {
-          ctx.fillStyle = '#12141c';
-          ctx.fillRect(lx - 4, fenceBase - 140, 8, 190);
-          ctx.fillRect(lx - 12, fenceBase - 154, 24, 20);
-          const lGlow = ctx.createRadialGradient(lx, fenceBase - 144, 4, lx, fenceBase - 144, 72);
-          lGlow.addColorStop(0, 'rgba(255, 224, 155, 0.68)');
-          lGlow.addColorStop(1, 'rgba(255, 190, 90, 0)');
-          ctx.fillStyle = lGlow;
-          ctx.beginPath();
-          ctx.arc(lx, fenceBase - 144, 72, 0, Math.PI * 2);
-          ctx.fill();
+
+        // Faces are drawn after clothing so the white handkerchief can sit in front.
+        ctx.fillStyle = '#cfcfcf'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(0, -84, 9, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#181818'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-6, -88); ctx.lineTo(-2, -89); ctx.moveTo(2, -89); ctx.lineTo(6, -88); ctx.stroke();
+        if (shocked) {
+          ctx.fillStyle = '#f5f5f5'; ctx.beginPath(); ctx.arc(-3, -85, 2.2, 0, Math.PI * 2); ctx.arc(3, -85, 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-3, -85, 0.9, 0, Math.PI * 2); ctx.arc(3, -85, 0.9, 0, Math.PI * 2); ctx.ellipse(0, -79, 1.8, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = '#171717'; ctx.beginPath(); ctx.arc(-3, -85, 1.1, 0, Math.PI * 2); ctx.arc(3, -85, 1.1, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(-3, -78); ctx.quadraticCurveTo(0, -80, 3, -78); ctx.stroke();
         }
+        if (m.type === 0) {
+          ctx.fillStyle = '#101010'; ctx.fillRect(-12, -96, 24, 4); ctx.fillRect(-8, -112, 16, 17);
+          ctx.strokeStyle = '#777'; ctx.beginPath(); ctx.moveTo(-7, -98); ctx.lineTo(7, -98); ctx.stroke();
+        } else if (m.type === 2) {
+          ctx.fillStyle = '#eeeeee'; ctx.strokeStyle = '#555';
+          ctx.beginPath(); ctx.moveTo(-8, -82); ctx.quadraticCurveTo(-10, -68, 0, -63);
+          ctx.quadraticCurveTo(10, -68, 8, -82); ctx.lineTo(4, -77); ctx.lineTo(-4, -77); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#888'; ctx.beginPath(); ctx.moveTo(-4, -75); ctx.lineTo(-2, -68); ctx.moveTo(3, -75); ctx.lineTo(2, -68); ctx.stroke();
+        } else {
+          ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.ellipse(0, -95, 12, 6, 0, Math.PI, 0); ctx.fill();
+          ctx.strokeStyle = '#999'; ctx.beginPath(); ctx.moveTo(-10, -94); ctx.quadraticCurveTo(0, -90, 10, -94); ctx.stroke();
+          if (m.type === 3) {
+            ctx.fillStyle = '#efefef'; ctx.strokeStyle = '#222';
+            ctx.beginPath(); ctx.moveTo(4, -84); ctx.lineTo(14, -82); ctx.lineTo(11, -73); ctx.lineTo(3, -76); ctx.closePath(); ctx.fill(); ctx.stroke();
+          }
+        }
+        ctx.restore();
       }
 
       function drawTerrainAndHazards(biome) {
         const viewL = cam.x - 160;
-        const viewR = cam.x + W + 160;
+        const viewR = cam.x + W / camScale + 160;
 
         // 1. Static spans
         for (let i = 0; i < spans.length; i++) {
@@ -3240,28 +3432,55 @@
           ctx.lineTo(pts[0].x, maxWorldY + 600);
           ctx.closePath();
 
-          ctx.fillStyle = Tex[biome.tex] || '#1c1e26';
+          ctx.fillStyle = '#050505';
           ctx.fill();
+          ctx.clip();
 
-          // Dark cliff edge shadow
-          ctx.strokeStyle = biome.stroke;
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          for (let j = 0; j < pts.length; j++) {
-            if (j === 0) ctx.moveTo(pts[j].x, pts[j].y);
-            else ctx.lineTo(pts[j].x, pts[j].y);
-          }
-          ctx.stroke();
-
-          // Highlight muddy segments
           for (let j = 0; j < pts.length - 1; j++) {
-            if (pts[j + 1].surf === 'mud') {
-              ctx.strokeStyle = '#604528';
-              ctx.lineWidth = 6;
+            const a = pts[j], b = pts[j + 1], dx = b.x - a.x;
+            if (dx <= 0 || b.x < viewL || a.x > viewR) continue;
+            const from = Math.max(a.x, viewL - 32), to = Math.min(b.x, viewR + 32);
+            const groundY = (x) => lerp(a.y, b.y, (x - a.x) / dx);
+
+            // Thick, individually outlined paving blocks follow the actual collision surface.
+            for (let x = Math.max(a.x, Math.floor(from / 32) * 32); x < to; x += 32) {
+              const end = Math.min(x + 31, b.x);
+              const y1 = groundY(x), y2 = groundY(end);
+              const shade = Math.round(108 + inkNoise(x * 0.13) * 34);
+              ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+              ctx.strokeStyle = '#171717'; ctx.lineWidth = 1.5;
+              ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(end, y2);
+              ctx.lineTo(end, y2 + 12); ctx.lineTo(x, y1 + 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+              ctx.strokeStyle = 'rgba(230,230,230,0.48)'; ctx.lineWidth = 1;
+              ctx.beginPath(); ctx.moveTo(x + 2, y1 + 2); ctx.lineTo(end - 2, y2 + 2); ctx.stroke();
+            }
+
+            // Small irregular stones fade into the black underground.
+            for (let row = 0; row < 6; row++) {
+              ctx.fillStyle = `rgba(180,180,180,${0.9 - row * 0.12})`;
+              ctx.strokeStyle = 'rgba(0,0,0,0.9)'; ctx.lineWidth = 1.2;
               ctx.beginPath();
-              ctx.moveTo(pts[j].x, pts[j].y + 1);
-              ctx.lineTo(pts[j + 1].x, pts[j + 1].y + 1);
-              ctx.stroke();
+              for (let slot = Math.floor(from / 15); slot * 15 < to; slot++) {
+                const x = slot * 15 + (row % 2) * 7;
+                if (x < a.x || x >= b.x) continue;
+                const n = inkNoise(slot * 1.7 + row * 17), n2 = inkNoise(slot * 3.1 + row * 7);
+                const px = x + n * 5, py = groundY(x) + 18 + row * 10 + n2 * 5;
+                const rx = 3.5 + n * 4.5, ry = 2.2 + n2 * 1.8;
+                ctx.moveTo(px - rx, py);
+                ctx.quadraticCurveTo(px - rx * 0.7, py - ry * 1.4, px, py - ry);
+                ctx.quadraticCurveTo(px + rx * 0.9, py - ry, px + rx, py);
+                ctx.quadraticCurveTo(px + rx * 0.6, py + ry * 1.2, px, py + ry);
+                ctx.quadraticCurveTo(px - rx * 0.8, py + ry, px - rx, py);
+              }
+              ctx.fill(); ctx.stroke();
+            }
+
+            for (let x = Math.ceil(from / 560) * 560; x <= to; x += 560) {
+              const y = groundY(x);
+              const light = ctx.createRadialGradient(x, y - 20, 2, x, y - 20, 150);
+              light.addColorStop(0, 'rgba(240,240,240,0.12)');
+              light.addColorStop(1, 'rgba(240,240,240,0)');
+              ctx.fillStyle = light; ctx.fillRect(x - 150, y, 300, 90);
             }
           }
           ctx.restore();
@@ -3407,72 +3626,35 @@
           ctx.strokeRect(l.x1, l.y, l.x2 - l.x1, 16);
         }
 
-        // 8. Background Victorian Mourners (react with shock when corpse spills!)
+        // Background mourners react when the deceased falls out.
         const shocked = corpse && !corpse.inCoffin;
         for (const m of mourners) {
           if (m.x < viewL - 50 || m.x > viewR + 50) continue;
-          ctx.save();
-          ctx.translate(m.x, m.y);
-          // Dress / Coat silhouette
-          ctx.fillStyle = '#12141a';
-          ctx.strokeStyle = '#2d313d';
-          ctx.lineWidth = 1.2;
-          if (m.type === 1) {
-            // Veiled widow bell gown
-            ctx.beginPath();
-            ctx.moveTo(-18, 0); ctx.lineTo(-10, -m.height * 0.65); ctx.lineTo(10, -m.height * 0.65); ctx.lineTo(18, 0);
-            ctx.closePath(); ctx.fill(); ctx.stroke();
-          } else {
-            ctx.fillRect(-11, -m.height * 0.68, 22, m.height * 0.68);
-            ctx.strokeRect(-11, -m.height * 0.68, 22, m.height * 0.68);
-          }
-          // Pale face
-          ctx.fillStyle = '#b9b4a8';
-          ctx.beginPath();
-          ctx.arc(0, -m.height * 0.78, 8.5, 0, Math.PI * 2);
-          ctx.fill();
-          // Shocked O-mouth or solemn face
-          ctx.fillStyle = '#111';
-          if (shocked) {
-            ctx.beginPath(); ctx.arc(-3, -m.height * 0.80, 1.8, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(3, -m.height * 0.80, 1.8, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(0, -m.height * 0.74, 2.5, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-          } else {
-            ctx.fillRect(-4, -m.height * 0.75, 8, 1.2);
-          }
-          // Hat / Veil
-          ctx.fillStyle = '#0d0e13';
-          if (m.type === 0) {
-            ctx.fillRect(-11, -m.height * 0.88, 22, 3);
-            ctx.fillRect(-7, -m.height * 1.06, 14, 16);
-          } else if (m.type === 1) {
-            ctx.beginPath(); ctx.arc(0, -m.height * 0.82, 10, Math.PI, 0); ctx.fill();
-          }
-          ctx.restore();
+          drawMourner(m, shocked);
         }
       }
 
       function drawArchwaysBackAndFront(pass) {
         const viewL = cam.x - 140;
-        const viewR = cam.x + W + 140;
+        const viewR = cam.x + W / camScale + 140;
         for (const ar of archways) {
           if (ar.x < viewL || ar.x > viewR) continue;
           const topY = ar.y - ar.clearance;
-          const outerTop = topY - 46;
+          const outerTop = topY - 55;
           if (pass === 'back') {
             // Back stone pillar shadow
-            ctx.fillStyle = '#1a1d26';
+            ctx.fillStyle = '#373737';
             ctx.fillRect(ar.x - ar.halfW, outerTop + 18, 22, ar.y - (outerTop + 18));
             ctx.fillRect(ar.x + ar.halfW - 22, outerTop + 18, 22, ar.y - (outerTop + 18));
           } else {
             // Foreground carved Gothic stone arch + downward iron spikes!
-            ctx.fillStyle = '#2d313d';
-            ctx.strokeStyle = '#5c6475';
-            ctx.lineWidth = 2;
+            ctx.fillStyle = '#858585';
+            ctx.strokeStyle = '#171717';
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.moveTo(ar.x - ar.halfW - 6, ar.y);
             ctx.lineTo(ar.x - ar.halfW - 6, outerTop + 26);
-            ctx.quadraticCurveTo(ar.x, outerTop - 18, ar.x + ar.halfW + 6, outerTop + 26);
+            ctx.quadraticCurveTo(ar.x, outerTop - 45, ar.x + ar.halfW + 6, outerTop + 26);
             ctx.lineTo(ar.x + ar.halfW + 6, ar.y);
             ctx.lineTo(ar.x + ar.halfW - 14, ar.y);
             ctx.lineTo(ar.x + ar.halfW - 14, topY);
@@ -3481,6 +3663,32 @@
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
+
+            ctx.save();
+            ctx.clip();
+            ctx.strokeStyle = '#333'; ctx.lineWidth = 1.1;
+            for (let y = outerTop + 13, row = 0; y < ar.y + 18; y += 18, row++) {
+              ctx.beginPath(); ctx.moveTo(ar.x - ar.halfW - 10, y); ctx.lineTo(ar.x + ar.halfW + 10, y); ctx.stroke();
+              for (let x = ar.x - ar.halfW - 10 + (row % 2) * 14; x < ar.x + ar.halfW + 12; x += 28) {
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 1, y + 18); ctx.stroke();
+              }
+            }
+            ctx.strokeStyle = 'rgba(230,230,230,0.5)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(ar.x - ar.halfW - 3, outerTop + 26);
+            ctx.quadraticCurveTo(ar.x, outerTop - 40, ar.x + ar.halfW + 3, outerTop + 26); ctx.stroke();
+            ctx.restore();
+
+            // Wrought-iron lattice and curled ornament above the hanging points.
+            ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 1.2;
+            const ironLeft = ar.x - ar.halfW + 18, ironRight = ar.x + ar.halfW - 18;
+            ctx.beginPath(); ctx.moveTo(ironLeft, topY - 19); ctx.lineTo(ironRight, topY - 19);
+            ctx.moveTo(ironLeft, topY - 8); ctx.lineTo(ironRight, topY - 8); ctx.stroke();
+            for (let x = ironLeft; x <= ironRight; x += 12) {
+              ctx.beginPath(); ctx.moveTo(x, topY - 22); ctx.lineTo(x, topY + 1);
+              ctx.moveTo(x - 5, topY - 19); ctx.lineTo(x + 5, topY - 8);
+              ctx.moveTo(x + 5, topY - 19); ctx.lineTo(x - 5, topY - 8); ctx.stroke();
+              ctx.beginPath(); ctx.arc(x, topY - 14, 2.5, 0, Math.PI * 2); ctx.stroke();
+            }
 
             // Hanging iron gate spikes right at clearance line!
             ctx.fillStyle = '#0c0d12';
@@ -3501,11 +3709,14 @@
             // Perching Crow on top of arch
             if (ar.hasCrow) {
               ctx.save();
-              ctx.translate(ar.x - 12, outerTop - 2);
+              ctx.translate(ar.x - 12, outerTop - 9);
               ctx.fillStyle = '#090a0e';
               ctx.beginPath(); ctx.ellipse(0, 0, 10, 5.5, -0.2, 0, Math.PI * 2); ctx.fill();
               ctx.beginPath(); ctx.arc(8, -5, 4.5, 0, Math.PI * 2); ctx.fill();
               ctx.beginPath(); ctx.moveTo(12, -6); ctx.lineTo(18, -4); ctx.lineTo(12, -3); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(-7, -2); ctx.lineTo(-19, 1); ctx.lineTo(-11, 3); ctx.closePath(); ctx.fill();
+              ctx.strokeStyle = '#777'; ctx.lineWidth = 0.8;
+              ctx.beginPath(); ctx.moveTo(-6, -2); ctx.quadraticCurveTo(1, 2, 6, -1); ctx.moveTo(-3, 5); ctx.lineTo(-5, 9); ctx.moveTo(3, 5); ctx.lineTo(1, 9); ctx.stroke();
               ctx.fillStyle = '#e5e7eb';
               ctx.beginPath(); ctx.arc(9.5, -5.5, 1.3, 0, Math.PI * 2); ctx.fill();
               ctx.restore();
@@ -3516,7 +3727,7 @@
 
       function drawCheckpoints() {
         for (const cp of checkpoints) {
-          if (cp.x < cam.x - 100 || cp.x > cam.x + W + 100) continue;
+          if (cp.x < cam.x - 100 || cp.x > cam.x + W / camScale + 100) continue;
           ctx.fillStyle = '#252832';
           ctx.fillRect(cp.x - 3, cp.y - 102, 6, 102);
           ctx.fillRect(cp.x - 12, cp.y - 106, 24, 5);
@@ -3537,7 +3748,7 @@
       }
 
       function drawMausoleumGate() {
-        if (finishX < cam.x - 240 || finishX > cam.x + W + 240) return;
+        if (finishX < cam.x - 240 || finishX > cam.x + W / camScale + 240) return;
         ctx.save();
         ctx.translate(finishX, finishY);
         // Stone sanctuary crypt
@@ -3595,14 +3806,16 @@
         ctx.save();
         ctx.translate(coffin.x, coffin.y);
         ctx.rotate(coffin.angle);
-        // Back wall & crimson velvet bed
-        ctx.fillStyle = Tex.velvet || '#4a0c16';
+        // Dark lining and a pale pillow behind the deceased.
+        ctx.fillStyle = Tex.velvet || '#292929';
         ctx.fillRect(-COFFIN_HALF + 4, -14, COFFIN_LEN - 8, 22);
-        // Funeral white pillow at head end
-        ctx.fillStyle = '#ddd6c7';
+        ctx.strokeStyle = '#999'; ctx.lineWidth = 1;
+        ctx.strokeRect(-COFFIN_HALF + 4, -14, COFFIN_LEN - 8, 22);
+        ctx.fillStyle = '#e4e4e4';
         ctx.beginPath();
         ctx.ellipse(-COFFIN_HALF + 20, -3, 14, 6, 0.12, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = '#777'; ctx.stroke();
         ctx.restore();
       }
 
@@ -3610,27 +3823,47 @@
         ctx.save();
         ctx.translate(coffin.x, coffin.y);
         ctx.rotate(coffin.angle);
-        // Cutaway front weathered oak board (low rim so corpse stays visible)
-        ctx.fillStyle = Tex.oak || '#3d2415';
-        ctx.strokeStyle = '#755333';
-        ctx.lineWidth = 2;
+        const wood = ctx.createLinearGradient(0, -7, 0, 18);
+        wood.addColorStop(0, '#a5a5a5'); wood.addColorStop(0.3, '#5e5e5e'); wood.addColorStop(1, '#323232');
+        ctx.fillStyle = wood;
+        ctx.strokeStyle = '#111';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(-COFFIN_HALF, -4);
-        ctx.lineTo(COFFIN_HALF, -4);
-        ctx.lineTo(COFFIN_HALF - 8, 14);
-        ctx.lineTo(-COFFIN_HALF + 8, 14);
+        ctx.moveTo(-COFFIN_HALF, -6);
+        ctx.lineTo(COFFIN_HALF, -6);
+        ctx.lineTo(COFFIN_HALF - 8, 17);
+        ctx.lineTo(-COFFIN_HALF + 8, 17);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // Ornate brass filigree, handle & Victorian cross
-        ctx.strokeStyle = '#c8a463';
-        ctx.lineWidth = 1.6;
-        ctx.strokeRect(-18, 2, 36, 6);
+        ctx.strokeStyle = '#d7d7d7'; ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.moveTo(42, 0); ctx.lineTo(42, 10);
-        ctx.moveTo(37, 4); ctx.lineTo(47, 4);
+        ctx.moveTo(-COFFIN_HALF + 5, -2); ctx.lineTo(COFFIN_HALF - 5, -2);
+        ctx.lineTo(COFFIN_HALF - 12, 13); ctx.lineTo(-COFFIN_HALF + 12, 13); ctx.closePath();
         ctx.stroke();
+        ctx.strokeStyle = '#ededed'; ctx.lineWidth = 1.1;
+        ctx.strokeRect(-16, 3, 32, 5);
+        ctx.fillStyle = '#dedede';
+        ctx.beginPath(); ctx.arc(-18, 5.5, 1.4, 0, Math.PI * 2); ctx.arc(18, 5.5, 1.4, 0, Math.PI * 2); ctx.fill();
+
+        // Silver scrollwork on both sides of the central handle.
+        for (const side of [-1, 1]) {
+          ctx.save(); ctx.scale(side, 1); ctx.strokeStyle = '#d8d8d8'; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.moveTo(21, 6); ctx.bezierCurveTo(30, -2, 37, 0, 42, 4);
+          ctx.bezierCurveTo(47, 8, 51, 4, 47, 2); ctx.bezierCurveTo(44, 1, 44, 5, 46, 5);
+          ctx.moveTo(24, 8); ctx.bezierCurveTo(33, 11, 38, 7, 41, 5);
+          ctx.moveTo(30, 4); ctx.lineTo(28, 1); ctx.moveTo(35, 7); ctx.lineTo(37, 10); ctx.stroke();
+          ctx.restore();
+        }
+        ctx.strokeStyle = '#f0f0f0'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(-54, 0); ctx.lineTo(-54, 10); ctx.moveTo(-58, 3); ctx.lineTo(-50, 3); ctx.stroke();
+        ctx.save(); ctx.translate(55, 5); ctx.fillStyle = '#e7e7e7'; ctx.strokeStyle = '#efefef'; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.arc(0, -3, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(-2, 4); ctx.lineTo(3, 4); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-1, 0); ctx.quadraticCurveTo(-8, -5, -8, 1); ctx.quadraticCurveTo(-5, 3, -2, 2);
+        ctx.moveTo(2, 0); ctx.quadraticCurveTo(8, -5, 8, 1); ctx.quadraticCurveTo(5, 3, 2, 2); ctx.stroke();
+        ctx.restore();
         ctx.restore();
       }
 
@@ -3644,11 +3877,11 @@
           const lk = corpse.links[idx];
           if (lk.broken) return;
           const a = n[lk.a], b = n[lk.b];
-          ctx.strokeStyle = color;
-          ctx.lineWidth = width;
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = '#090909'; ctx.lineWidth = width + 2.5; ctx.stroke();
+          ctx.strokeStyle = color; ctx.lineWidth = width;
           ctx.stroke();
         };
 
@@ -3661,11 +3894,14 @@
         drawBoneSeg(4, 6.5, '#2b2e3a'); // right arm
         drawBoneSeg(0, 6, '#c7c2b6');   // neck
 
-        // White lace ruffle collar at chest
-        ctx.fillStyle = '#e5dfd2';
-        ctx.beginPath();
-        ctx.arc(n[1].x, n[1].y, 5, 0, Math.PI * 2);
-        ctx.fill();
+        // Scalloped lace collar follows the neck as the body tumbles.
+        ctx.save(); ctx.translate(n[1].x, n[1].y);
+        ctx.rotate(Math.atan2(n[2].y - n[1].y, n[2].x - n[1].x));
+        ctx.fillStyle = '#ededed'; ctx.strokeStyle = '#555'; ctx.lineWidth = 0.7;
+        for (let i = -2; i <= 2; i++) {
+          ctx.beginPath(); ctx.ellipse(1, i * 2.4, 5, 2.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
 
         // Pale hands & dark shoes
         ctx.fillStyle = '#cfc9bc';
@@ -3698,6 +3934,8 @@
         ctx.beginPath();
         ctx.moveTo(1, -4); ctx.lineTo(4.5, -1);
         ctx.moveTo(4.5, -4); ctx.lineTo(1, -1);
+        ctx.moveTo(1, 1); ctx.lineTo(4.5, 4);
+        ctx.moveTo(4.5, 1); ctx.lineTo(1, 4);
         ctx.stroke();
         ctx.restore();
 
@@ -3720,96 +3958,121 @@
         const shoulderY = hipY - 34;
         const hipX = b.x;
         const shoulderX = b.x + dir * (b.crouch * 5);
+        const scared = !!(coffin && corpse && (Math.abs(coffin.angle) > 0.45 || !corpse.inCoffin || pendingFail));
 
-        // 1. Legs (2-bone IK with authentic kneeling pose when crouching!)
+        // Two inked legs blend into a grounded single-knee pose.
         const drawLeg = (phaseOff, isBack) => {
           let fx, fy;
           if (!b.grounded) {
             fx = b.x + (isBack ? -12 : 12) * dir;
             fy = b.y - 12;
-          } else if (b.crouch > 0.35) {
-            // Single-knee Victorian kneeling pose!
-            fx = b.x + (isBack ? -16 : 16) * dir;
-            fy = b.y - (isBack ? 2 : 0);
           } else {
             const stride = Math.sin(b.walkPhase + phaseOff) * Math.min(18, Math.abs(b.vx) * 0.11);
             const lift = Math.max(0, -Math.cos(b.walkPhase + phaseOff)) * Math.min(9, Math.abs(b.vx) * 0.05);
             fx = b.x + stride;
             fy = b.y - lift;
           }
+          const kneel = b.grounded ? clamp((b.crouch - 0.2) / 0.8, 0, 1) : 0;
+          fx = lerp(fx, b.x + dir * (isBack ? -23 : 20), kneel);
+          fy = lerp(fy, b.y, kneel);
           const knee = solveTwoBoneIK(hipX, hipY, fx, fy, 24, 24, dir);
-          ctx.strokeStyle = isBack ? '#0d0f14' : '#161922';
-          ctx.lineWidth = 7.5;
+          const kx = lerp(knee.ex, b.x + dir * (isBack ? -12 : 14), kneel);
+          const ky = lerp(knee.ey, b.y - (isBack ? 2 : 18), kneel);
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(hipX, hipY);
-          ctx.lineTo(knee.ex, knee.ey);
+          ctx.lineTo(kx, ky);
           ctx.lineTo(fx, fy);
+          ctx.strokeStyle = '#090909'; ctx.lineWidth = 9; ctx.stroke();
+          ctx.strokeStyle = isBack ? '#383838' : '#777'; ctx.lineWidth = 1;
           ctx.stroke();
-          // Leather boot
-          ctx.fillStyle = '#090a0d';
+          ctx.fillStyle = '#080808'; ctx.strokeStyle = '#777'; ctx.lineWidth = 0.8;
           ctx.beginPath();
-          ctx.ellipse(fx + dir * 3, fy - 2, 7.5, 3.8, 0, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.ellipse(fx + dir * 4, fy - 2.5, 9, 3.5, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
         };
 
         drawLeg(Math.PI, true);
         drawLeg(0, false);
 
-        // 2. Victorian Frock Coat Torso & Swaying Coat Tail
+        // Frock coat, divided tails, lapels and buttoned white shirt.
         const tailSway = Math.sin(timeTotal * 5 + b.id) * 4 - b.vx * 0.04;
-        ctx.fillStyle = '#11131a';
-        ctx.strokeStyle = '#323644';
-        ctx.lineWidth = 1.4;
+        ctx.fillStyle = '#191919'; ctx.strokeStyle = '#070707'; ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(shoulderX - 9, shoulderY);
-        ctx.lineTo(shoulderX + 9, shoulderY);
-        ctx.lineTo(hipX + 8, hipY + 4);
+        ctx.moveTo(shoulderX - dir * 10, shoulderY);
+        ctx.lineTo(shoulderX + dir * 10, shoulderY);
+        ctx.lineTo(hipX + dir * 8, hipY + 4);
         ctx.lineTo(hipX - dir * (16 + Math.abs(tailSway)), hipY + 20);
-        ctx.lineTo(hipX - 8, hipY + 4);
+        ctx.lineTo(hipX - dir * 7, hipY + 3);
         ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#858585'; ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(shoulderX - dir * 8, shoulderY + 3); ctx.lineTo(hipX - dir * 5, hipY + 1);
+        ctx.lineTo(hipX - dir * (13 + Math.abs(tailSway)), hipY + 15); ctx.stroke();
+        ctx.strokeStyle = 'rgba(210,210,210,0.35)'; ctx.lineWidth = 0.6;
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath(); ctx.moveTo(shoulderX - dir * 8, shoulderY + 9 + i * 6);
+          ctx.lineTo(shoulderX - dir * 3, shoulderY + 12 + i * 6); ctx.stroke();
+        }
 
-        // White dress shirt & tie
-        ctx.fillStyle = '#e7e1d3';
+        ctx.fillStyle = '#e8e8e8';
         ctx.beginPath();
-        ctx.moveTo(shoulderX + dir * 2, shoulderY + 2);
-        ctx.lineTo(shoulderX + dir * 6, shoulderY + 14);
-        ctx.lineTo(shoulderX - dir * 1, shoulderY + 14);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(shoulderX - dir * 2, shoulderY + 1); ctx.lineTo(shoulderX + dir * 7, shoulderY + 2);
+        ctx.lineTo(shoulderX + dir * 3, shoulderY + 24); ctx.lineTo(shoulderX - dir * 2, shoulderY + 19); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.moveTo(shoulderX + dir, shoulderY + 1);
+        ctx.lineTo(shoulderX + dir * 4, shoulderY + 1); ctx.lineTo(shoulderX + dir * 2, shoulderY + 13); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f5f5f5';
+        for (let y = shoulderY + 14; y < hipY - 1; y += 7) { ctx.beginPath(); ctx.arc(shoulderX + dir * 5, y, 1, 0, Math.PI * 2); ctx.fill(); }
+        ctx.strokeStyle = '#aaa'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(shoulderX - dir * 8, shoulderY + 2); ctx.lineTo(shoulderX - dir * 2, shoulderY + 13);
+        ctx.moveTo(shoulderX + dir * 9, shoulderY + 2); ctx.lineTo(shoulderX + dir * 4, shoulderY + 12); ctx.stroke();
 
-        // 3. Head + Top Hat (7.5-head realistic proportions)
+        // The two faces stay distinct even when the camera zooms out.
         const headX = shoulderX + dir * 2;
         const headY = shoulderY - 12;
-        ctx.fillStyle = '#d9cfc0';
-        ctx.beginPath();
-        ctx.ellipse(headX, headY, 8.5, 9.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Sideburns / mustache detail
-        ctx.fillStyle = '#1f1d1b';
-        ctx.fillRect(headX + dir * 2, headY + 2, dir * 5, 2.5);
-        // Eye
-        ctx.fillStyle = '#111';
-        ctx.beginPath(); ctx.arc(headX + dir * 4.5, headY - 2, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.translate(headX, headY); ctx.scale(dir, 1);
+        ctx.fillStyle = '#e1e1e1'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(-9, -5); ctx.quadraticCurveTo(-10, 6, -5, 10);
+        ctx.quadraticCurveTo(2, 14, 8, 7); ctx.lineTo(10, -3); ctx.quadraticCurveTo(7, -12, -1, -12);
+        ctx.quadraticCurveTo(-8, -12, -9, -5); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#222'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-7, -6); ctx.lineTo(-2, -7); ctx.moveTo(2, -7); ctx.lineTo(7, -6); ctx.stroke();
+        if (scared) {
+          ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111';
+          ctx.beginPath(); ctx.ellipse(-4, -3, 2.7, 3.1, 0, 0, Math.PI * 2); ctx.ellipse(4, -3, 2.7, 3.1, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-3.5, -3, 1, 0, Math.PI * 2); ctx.arc(4.5, -3, 1, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-4, -3, 1.2, 0, Math.PI * 2); ctx.arc(4, -3, 1.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.strokeStyle = '#555'; ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(-1, 1); ctx.lineTo(1, 1); ctx.stroke();
+        ctx.fillStyle = '#171717';
+        if (b.id === 1) {
+          ctx.beginPath(); ctx.moveTo(0, 2); ctx.bezierCurveTo(-3, 0, -5, 5, -9, 2);
+          ctx.bezierCurveTo(-8, 8, -3, 7, 0, 4); ctx.bezierCurveTo(3, 7, 8, 8, 9, 2);
+          ctx.bezierCurveTo(5, 5, 3, 0, 0, 2); ctx.fill();
+          ctx.strokeStyle = '#222'; ctx.beginPath(); ctx.moveTo(-2, 8); ctx.quadraticCurveTo(0, scared ? 11 : 7, 3, 8); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.moveTo(-8, 1); ctx.quadraticCurveTo(-10, 10, 0, 13);
+          ctx.quadraticCurveTo(10, 10, 8, 1); ctx.quadraticCurveTo(4, 5, 0, 3); ctx.quadraticCurveTo(-4, 5, -8, 1); ctx.fill();
+          ctx.strokeStyle = '#777'; ctx.lineWidth = 0.7;
+          ctx.beginPath(); ctx.moveTo(-5, 6); ctx.lineTo(-3, 10); ctx.moveTo(0, 7); ctx.lineTo(0, 11); ctx.moveTo(5, 6); ctx.lineTo(3, 10); ctx.stroke();
+          if (scared) { ctx.fillStyle = '#eee'; ctx.beginPath(); ctx.ellipse(0, 6, 1.5, 2, 0, 0, Math.PI * 2); ctx.fill(); }
+        }
+        ctx.save(); ctx.translate(0, -10); ctx.rotate(b.id === 1 ? -0.14 : 0.1);
+        ctx.fillStyle = '#0a0a0a'; ctx.strokeStyle = '#555'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-10, -19); ctx.quadraticCurveTo(0, -22, 10, -19);
+        ctx.lineTo(9, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1a1a1a'; ctx.fillRect(-9, -5, 18, 3);
+        ctx.fillStyle = '#080808'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#999'; ctx.beginPath(); ctx.moveTo(-8, -17); ctx.lineTo(-7, -7); ctx.stroke();
+        ctx.restore(); ctx.restore();
 
-        // Tall Victorian Top Hat
-        ctx.fillStyle = '#0b0c10';
-        ctx.strokeStyle = b.id === 1 ? '#7dd3fc' : '#fcd34d';
-        ctx.lineWidth = 1.4;
-        ctx.fillRect(headX - 13, headY - 10, 26, 3.5);
-        ctx.fillRect(headX - 8.5, headY - 27, 17, 17);
-        // Colored ribbon band (P1 cyan, P2 amber)
-        ctx.fillStyle = b.id === 1 ? '#38bdf8' : '#f59e0b';
-        ctx.fillRect(headX - 8.5, headY - 13, 17, 3);
-
-        // 4. 2-Bone Analytical IK Arm (palming coffin underside, cradling corpse, or swinging)
+        // The white-gloved palm follows the real coffin grip.
         let handX, handY;
         if (b.holding) {
           const g = getCoffinGripWorld(b.id);
           handX = g.x;
-          handY = g.y;
+          handY = g.y + 5;
         } else if (b.carryCorpse) {
           handX = shoulderX + dir * 18;
           handY = shoulderY + 16;
@@ -3819,40 +4082,25 @@
         }
 
         const elbow = solveTwoBoneIK(shoulderX, shoulderY + 5, handX, handY, 22, 22, -dir);
-        ctx.strokeStyle = b.gripStrain > 0.55 ? '#ef4444' : '#181b24';
-        ctx.lineWidth = 6.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(shoulderX, shoulderY + 5);
         ctx.lineTo(elbow.ex, elbow.ey);
         ctx.lineTo(handX, handY);
-        ctx.stroke();
+        ctx.strokeStyle = '#080808'; ctx.lineWidth = 8; ctx.stroke();
+        ctx.strokeStyle = '#777'; ctx.lineWidth = 0.9; ctx.stroke();
+        ctx.fillStyle = '#f2f2f2'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.ellipse(handX, handY, 5.5, 3.8, -dir * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#777'; ctx.lineWidth = 0.6;
+        ctx.beginPath(); ctx.moveTo(handX - 2, handY - 1); ctx.lineTo(handX - 1, handY + 2);
+        ctx.moveTo(handX + 1, handY - 1); ctx.lineTo(handX + 2, handY + 2); ctx.stroke();
 
-        // White-gloved undertaker palm
-        ctx.fillStyle = b.gripStrain > 0.55 ? '#fca5a5' : '#ece7dc';
-        ctx.beginPath();
-        ctx.arc(handX, handY, 4.2, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Front Bearer (P2) Warm Swinging Oil Lantern Glow
-        if (b.id === 2 && !b.inManhole) {
-          const lx = shoulderX + dir * 24;
-          const ly = shoulderY + 18 + Math.sin(timeTotal * 6) * 2;
-          const lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, 165);
-          lg.addColorStop(0, 'rgba(255, 210, 128, 0.28)');
-          lg.addColorStop(0.5, 'rgba(235, 160, 68, 0.09)');
-          lg.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = lg;
-          ctx.beginPath();
-          ctx.arc(lx, ly, 165, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Subtle player badge above top hat
-        ctx.fillStyle = b.id === 1 ? '#7dd3fc' : '#fcd34d';
+        ctx.fillStyle = '#f4f4f4'; ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(b.holding ? `P${b.id}` : (b.carryCorpse ? `P${b.id}·抱尸` : `P${b.id}·空手`), headX, headY - 32);
+        const label = b.holding ? `P${b.id}` : (b.carryCorpse ? `P${b.id}·抱尸` : `P${b.id}·空手`);
+        ctx.strokeText(label, headX, headY - 36);
+        ctx.fillText(label, headX, headY - 36);
 
         ctx.restore();
       }
@@ -3870,8 +4118,11 @@
         const sx = shakeAmp > 0 ? (Math.random() - 0.5) * shakeAmp : 0;
         const sy = shakeAmp > 0 ? (Math.random() - 0.5) * shakeAmp : 0;
         ctx.save();
-        ctx.translate(-cam.x + sx, -cam.y + sy);
+        ctx.translate(sx, sy);
+        ctx.scale(camScale, camScale);
+        ctx.translate(-cam.x, -cam.y);
 
+        drawStreetDetails();
         drawTerrainAndHazards(biome);
         drawArchwaysBackAndFront('back');
         drawCheckpoints();
@@ -3931,7 +4182,7 @@
         // Cinematic dark vignette
         const vig = ctx.createRadialGradient(W * 0.5, H * 0.5, H * 0.32, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
         vig.addColorStop(0, 'rgba(0,0,0,0)');
-        vig.addColorStop(1, 'rgba(2, 3, 6, 0.72)');
+        vig.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, W, H);
 
@@ -3996,6 +4247,7 @@
 
       // Keyboard Events (Windows / Desktop)
       window.addEventListener('keydown', (e) => {
+        if (portraitBlocked) return;
         if (!document.getElementById('levelModal').classList.contains('hidden') && e.code !== 'Escape') return;
         if (['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
         if (e.code === 'KeyA') input.p1Left = true;
@@ -4037,28 +4289,31 @@
       // Multi-Touch Controls (iPhone / iPad)
       document.querySelectorAll('[data-ctrl]').forEach((btn) => {
         const ctrl = btn.getAttribute('data-ctrl');
-        const press = (ev) => {
+        btn.addEventListener('pointerdown', (ev) => {
+          if (portraitBlocked || gameState !== 'playing' || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
           ev.preventDefault();
           audio.init();
+          releasePointer(ev.pointerId);
+          const alreadyHeld = [...activePointers.values()].some((item) => item.ctrl === ctrl);
+          activePointers.set(ev.pointerId, { ctrl, btn });
+          try { btn.setPointerCapture(ev.pointerId); } catch (_) {}
           btn.classList.add('active');
+          if (alreadyHeld) return;
           if (ctrl === 'p1Jump') input.p1JumpBuf = 0.14;
           else if (ctrl === 'p2Jump') input.p2JumpBuf = 0.14;
           else if (ctrl === 'p1Act') handleBearerAction(p1);
           else if (ctrl === 'p2Act') handleBearerAction(p2);
           else input[ctrl] = true;
-        };
-        const release = (ev) => {
-          ev.preventDefault();
-          btn.classList.remove('active');
-          if (ctrl !== 'p1Jump' && ctrl !== 'p2Jump' && ctrl !== 'p1Act' && ctrl !== 'p2Act') {
-            input[ctrl] = false;
-          }
-        };
-        btn.addEventListener('pointerdown', press);
-        btn.addEventListener('pointerup', release);
-        btn.addEventListener('pointercancel', release);
-        btn.addEventListener('pointerleave', release);
+        }, { passive: false });
+        btn.addEventListener('lostpointercapture', (ev) => releasePointer(ev.pointerId));
       });
+      ['pointerup', 'pointercancel'].forEach((type) => window.addEventListener(type, (ev) => releasePointer(ev.pointerId)));
+      window.addEventListener('blur', clearInputs);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) clearInputs(); });
+      ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'dblclick'].forEach((type) => {
+        document.addEventListener(type, (ev) => ev.preventDefault(), { passive: false });
+      });
+      document.addEventListener('touchmove', (ev) => { if (ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
 
       // UI Button Listeners
       document.getElementById('btnPlay').onclick = () => { audio.init(); loadLevel(curLvIdx); };
@@ -4099,9 +4354,14 @@
 
       // Responsive Canvas Resize
       function resizeCanvas() {
+        const resized = W !== window.innerWidth || H !== window.innerHeight;
         W = window.innerWidth;
         H = window.innerHeight;
         dpr = Math.min(window.devicePixelRatio || 1, 2);
+        camScale = isTouchDevice ? clamp(W / (W > H ? 1040 : 900), 0.42, 1) : 1;
+        portraitBlocked = isTouchDevice && W < H && W <= 700;
+        document.getElementById('rotateOverlay').classList[portraitBlocked ? 'remove' : 'add']('hidden');
+        if (resized) clearInputs();
         canvas.width = Math.floor(W * dpr);
         canvas.height = Math.floor(H * dpr);
         if (weather.length === 0) initWeather(BIOMES[LEVEL_DEFS[curLvIdx].biome]);

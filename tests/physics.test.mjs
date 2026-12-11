@@ -11,6 +11,8 @@ const canvasContext = new Proxy({}, { get: (target, key) => target[key] ?? (() =
 const elements = new Map();
 function element() {
   const classes = new Set();
+  const handlers = new Map();
+  const captured = new Set();
   return {
     width: 320, height: 24, style: {},
     classList: {
@@ -20,16 +22,35 @@ function element() {
     },
     getContext: () => canvasContext,
     appendChild() {},
+    addEventListener(type, listener) {
+      if (!handlers.has(type)) handlers.set(type, []);
+      handlers.get(type).push(listener);
+    },
+    emit(type, event) { for (const listener of handlers.get(type) ?? []) listener(event); },
+    setPointerCapture: (id) => captured.add(id),
+    hasPointerCapture: (id) => captured.has(id),
+    releasePointerCapture: (id) => captured.delete(id),
   };
 }
+const controls = new Map(['p1Left', 'p1Right', 'p1Jump', 'p1Act', 'p2Right'].map((ctrl) => {
+  const button = element();
+  button.getAttribute = () => ctrl;
+  return [ctrl, button];
+}));
+const documentListeners = new Map();
 const document = {
   getElementById(id) {
     if (!elements.has(id)) elements.set(id, element());
     return elements.get(id);
   },
   createElement: element,
-  querySelectorAll: () => [],
+  querySelectorAll: (selector) => selector === '[data-ctrl]' ? [...controls.values()] : [],
+  addEventListener(type, listener) {
+    if (!documentListeners.has(type)) documentListeners.set(type, []);
+    documentListeners.get(type).push(listener);
+  },
   activeElement: null,
+  hidden: false,
 };
 const listeners = new Map();
 const window = {
@@ -41,7 +62,7 @@ const window = {
 };
 const saved = new Map();
 const sandbox = {
-  window, document, navigator: { maxTouchPoints: 0 },
+  window, document, navigator: { maxTouchPoints: 5 },
   localStorage: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
   requestAnimationFrame() {}, setTimeout() {}, console,
 };
@@ -54,7 +75,7 @@ const probe = `
         respawn: respawnAtCheckpoint,
         finish: () => spawnActorsAt(finishX + 5, finishY),
         input,
-        state: () => ({ gameState, p1, p2, coffin, corpse, pendingFail, levelElapsed })
+        state: () => ({ gameState, p1, p2, coffin, corpse, pendingFail, levelElapsed, camScale, portraitBlocked, W, cam })
       };
 `;
 vm.runInNewContext(script.replace(marker, probe + marker), sandbox);
@@ -119,4 +140,60 @@ assert.equal(game.state().gameState, 'lost');
 game.respawn();
 assert.equal(game.state().gameState, 'playing');
 assert.equal(game.state().p1.holding && game.state().p2.holding, true);
-console.log('棺材物理、双人移动、遗体拾放、暂停、通关存星及失败重试：通过');
+
+const down = (name, pointerId) => controls.get(name).emit('pointerdown', {
+  pointerId, pointerType: 'touch', button: 0, preventDefault() {},
+});
+const pointerEvent = (type, pointerId) => {
+  for (const listener of listeners.get(type)) listener({ pointerId });
+};
+down('p1Right', 1);
+down('p1Right', 2);
+down('p2Right', 3);
+assert.equal(game.input.p1Right && game.input.p2Right, true);
+pointerEvent('pointerup', 1);
+assert.equal(game.input.p1Right, true);
+pointerEvent('pointercancel', 2);
+assert.equal(game.input.p1Right, false);
+assert.equal(game.input.p2Right, true);
+for (const listener of listeners.get('keydown')) listener({ code: 'KeyD', repeat: false, preventDefault() {} });
+assert.equal(game.input.p1Right, true);
+for (const listener of listeners.get('blur')) listener();
+assert.equal(game.input.p1Right, false);
+assert.equal(game.input.p2Right, false);
+assert.equal(controls.get('p2Right').classList.contains('active'), false);
+
+for (const type of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) {
+  let prevented = false;
+  for (const listener of documentListeners.get(type)) listener({ preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+}
+let touchPrevented = false;
+for (const listener of documentListeners.get('touchmove')) listener({ touches: [{}, {}], preventDefault() { touchPrevented = true; } });
+assert.equal(touchPrevented, true);
+
+down('p1Right', 4);
+window.innerWidth = 390;
+window.innerHeight = 844;
+for (const listener of listeners.get('resize')) listener();
+assert.equal(game.state().portraitBlocked, true);
+assert.equal(game.input.p1Right, false);
+assert.equal(elements.get('rotateOverlay').classList.contains('hidden'), false);
+const portraitTime = game.state().levelElapsed;
+game.step(1 / 60);
+assert.equal(game.state().levelElapsed, portraitTime);
+window.innerWidth = 844;
+window.innerHeight = 390;
+for (const listener of listeners.get('resize')) listener();
+assert.equal(game.state().portraitBlocked, false);
+assert.ok(game.state().camScale < 1 && game.state().W / game.state().camScale >= 1000);
+game.step(1 / 60);
+assert.ok(game.state().levelElapsed > portraitTime);
+window.innerWidth = 568;
+window.innerHeight = 320;
+for (const listener of listeners.get('resize')) listener();
+game.start(0);
+state = game.state();
+assert.ok(state.W / state.camScale - (state.coffin.x - state.cam.x) > 550);
+assert.ok((state.p1.y - state.cam.y) * state.camScale < 160);
+console.log('游戏物理、通关重试、暂停、多指、失焦和横屏视野：通过');
