@@ -2058,7 +2058,6 @@
           jumpLock: 0,
           surf: 'stone',
           walkPhase: 0,
-          stepAccum: 0,
           crouch: 0,      // 0 = standing, 1 = deep single-knee kneel
           armLift: 0,     // -0.4 .. +0.6 fine palm height adjust
           holding: true,  // Holding coffin grip point?
@@ -2492,13 +2491,13 @@
           }
         }
 
-        // Walk cycle animation & footsteps
+        // Advance with distance so each planted foot stays in place and lands on a footstep.
         if (b.grounded && Math.abs(b.vx) > 12) {
-          const stepRate = Math.abs(b.vx) * 0.045;
-          b.walkPhase += stepRate * dt;
-          b.stepAccum += Math.abs(b.vx) * dt;
-          if (b.stepAccum > 48) {
-            b.stepAccum = 0;
+          const previousPhase = b.walkPhase;
+          b.walkPhase += b.vx * Math.PI / bearerStepLength(b) * dt;
+          const previousStep = b.vx > 0 ? Math.floor(previousPhase / Math.PI) : Math.ceil(previousPhase / Math.PI);
+          const currentStep = b.vx > 0 ? Math.floor(b.walkPhase / Math.PI) : Math.ceil(b.walkPhase / Math.PI);
+          if (previousStep !== currentStep) {
             audio.playStep(b.surf);
           }
         }
@@ -3238,6 +3237,39 @@
         return { ex: sx + Math.cos(ang) * l1, ey: sy + Math.sin(ang) * l1 };
       }
 
+      function bearerStepLength(b) {
+        const crouch = clamp((b.crouch - 0.2) / 0.8, 0, 1);
+        return lerp(48, 32, crouch) * clamp(Math.abs(b.vx) / 100, 0.2, 1);
+      }
+
+      function bearerLegPose(b, phaseOff, isBack) {
+        const dir = b.facing;
+        const hipY = b.y - (44 - b.crouch * 22);
+        const kneel = b.grounded ? clamp((b.crouch - 0.2) / 0.8, 0, 1) : 0;
+        const moving = b.grounded && Math.abs(b.vx) > 12;
+        const motion = moving ? clamp(Math.abs(b.vx) / 80, 0, 1) : 0;
+        let fx = b.x + (isBack ? -12 : 12) * dir;
+        let fy = b.y - 12;
+
+        if (b.grounded) {
+          const cycle = ((b.walkPhase + phaseOff) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) / Math.PI;
+          const halfStep = moving ? bearerStepLength(b) / 2 : 0;
+          const stride = cycle < 1 ? -halfStep + 2 * halfStep * cycle : halfStep - 2 * halfStep * (cycle - 1);
+          const lift = cycle < 1 ? Math.pow(Math.sin(Math.PI * cycle), 1.25) * lerp(9, 6, kneel) * motion : 0;
+          fx = b.x + dir * (isBack ? -20 : 20) * kneel * (1 - motion * 0.6) + stride;
+          fy = b.y - lift;
+        }
+
+        const legLength = lerp(27, 20, kneel);
+        const knee = solveTwoBoneIK(b.x, hipY, fx, fy, legLength, legLength, -dir);
+        const restingKneel = kneel * (1 - motion);
+        return {
+          fx, fy,
+          kx: lerp(knee.ex, b.x + dir * (isBack ? -12 : 14), restingKneel),
+          ky: lerp(knee.ey, b.y - (isBack ? 2 : 18), restingKneel),
+        };
+      }
+
       function drawBackground(biome) {
         const grad = ctx.createLinearGradient(0, 0, 0, H);
         grad.addColorStop(0, biome.id === 'storm' ? '#737373' : '#898989');
@@ -3962,22 +3994,7 @@
 
         // Two inked legs blend into a grounded single-knee pose.
         const drawLeg = (phaseOff, isBack) => {
-          let fx, fy;
-          if (!b.grounded) {
-            fx = b.x + (isBack ? -12 : 12) * dir;
-            fy = b.y - 12;
-          } else {
-            const stride = Math.sin(b.walkPhase + phaseOff) * Math.min(18, Math.abs(b.vx) * 0.11);
-            const lift = Math.max(0, -Math.cos(b.walkPhase + phaseOff)) * Math.min(9, Math.abs(b.vx) * 0.05);
-            fx = b.x + stride;
-            fy = b.y - lift;
-          }
-          const kneel = b.grounded ? clamp((b.crouch - 0.2) / 0.8, 0, 1) : 0;
-          fx = lerp(fx, b.x + dir * (isBack ? -23 : 20), kneel);
-          fy = lerp(fy, b.y, kneel);
-          const knee = solveTwoBoneIK(hipX, hipY, fx, fy, 24, 24, dir);
-          const kx = lerp(knee.ex, b.x + dir * (isBack ? -12 : 14), kneel);
-          const ky = lerp(knee.ey, b.y - (isBack ? 2 : 18), kneel);
+          const { fx, fy, kx, ky } = bearerLegPose(b, phaseOff, isBack);
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(hipX, hipY);

@@ -74,6 +74,8 @@ const probe = `
         act: handleBearerAction,
         respawn: respawnAtCheckpoint,
         finish: () => spawnActorsAt(finishX + 5, finishY),
+        legPose: bearerLegPose,
+        stepLength: bearerStepLength,
         input,
         state: () => ({ gameState, p1, p2, coffin, corpse, pendingFail, levelElapsed, camScale, portraitBlocked, W, cam })
       };
@@ -91,6 +93,31 @@ assert.equal(state.p1.holding && state.p2.holding && state.corpse.inCoffin, true
 assert.ok(Number.isFinite(state.coffin.x) && Math.abs(state.coffin.x - 180) < 10);
 assert.ok(Number.isFinite(state.coffin.angle) && Math.abs(state.coffin.angle) < 0.3);
 
+// Standing and crouching both alternate a lifted foot with a planted foot.
+for (const crouch of [0, 1]) {
+  const bearer = { x: 0, y: 0, grounded: true, facing: 1, vx: 100, crouch, walkPhase: Math.PI / 4 };
+  const front = game.legPose(bearer, 0, false);
+  const back = game.legPose(bearer, Math.PI, true);
+  assert.ok(front.fy < 0 && Math.abs(back.fy) < 1e-9);
+  bearer.walkPhase += Math.PI;
+  const frontNext = game.legPose(bearer, 0, false);
+  const backNext = game.legPose(bearer, Math.PI, true);
+  assert.ok(Math.abs(frontNext.fy) < 1e-9 && backNext.fy < 0);
+  assert.notEqual(front.fx, frontNext.fx);
+  assert.notEqual(back.fx, backNext.fx);
+}
+
+// While a foot supports the body, it stays at the same world position in either direction.
+for (const direction of [1, -1]) {
+  for (const crouch of [0, 1]) {
+    const bearer = { x: 0, y: 0, grounded: true, facing: direction, vx: direction * 100, crouch, walkPhase: direction > 0 ? 1.25 * Math.PI : 1.5 * Math.PI };
+    const plantedAt = game.legPose(bearer, 0, false).fx;
+    bearer.walkPhase += direction * 0.25 * Math.PI;
+    bearer.x += direction * 0.25 * game.stepLength(bearer);
+    assert.ok(Math.abs(game.legPose(bearer, 0, false).fx - plantedAt) < 1e-9);
+  }
+}
+
 game.input.p1Right = game.input.p2Right = true;
 for (let i = 0; i < 90; i++) game.step(1 / 60);
 state = game.state();
@@ -99,6 +126,12 @@ assert.equal(state.pendingFail, null);
 assert.equal(state.p1.holding && state.p2.holding && state.corpse.inCoffin, true);
 assert.ok(state.coffin.x > 350 && state.coffin.x < 550);
 game.input.p1Right = game.input.p2Right = false;
+game.input.p1Left = game.input.p2Left = true;
+for (let i = 0; i < 30; i++) game.step(1 / 60);
+const phaseBeforeWalkingBack = game.state().p1.walkPhase;
+for (let i = 0; i < 12; i++) game.step(1 / 60);
+assert.ok(game.state().p1.walkPhase < phaseBeforeWalkingBack);
+game.input.p1Left = game.input.p2Left = false;
 
 game.start(0);
 state = game.state();
@@ -196,4 +229,4 @@ game.start(0);
 state = game.state();
 assert.ok(state.W / state.camScale - (state.coffin.x - state.cam.x) > 550);
 assert.ok((state.p1.y - state.cam.y) * state.camScale < 160);
-console.log('游戏物理、通关重试、暂停、多指、失焦和横屏视野：通过');
+console.log('游戏物理、站姿与蹲行脚步、通关重试、暂停、多指、失焦和横屏视野：通过');
