@@ -1,0 +1,3373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>午夜抬棺</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #050609;
+      color: #e6dfd2;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      touch-action: none;
+    }
+
+    .serif {
+      font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, "Times New Roman", serif;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100dvh;
+      touch-action: none;
+    }
+
+    /* ===== SLIM TOP HUD WITH ELEVATION MINIMAP ===== */
+    #hudTop {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 20;
+      pointer-events: none;
+      padding: max(6px, env(safe-area-inset-top)) 10px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .hud-row {
+      width: 100%;
+      max-width: 1240px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .hud-panel {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(10, 11, 16, 0.86);
+      border: 1px solid rgba(176, 142, 82, 0.36);
+      border-radius: 11px;
+      padding: 4px 9px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .vic-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: linear-gradient(180deg, rgba(34, 36, 44, 0.94) 0%, rgba(14, 15, 20, 0.96) 100%);
+      border: 1px solid rgba(182, 148, 86, 0.42);
+      color: #e6dcc8;
+      border-radius: 9px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08);
+      transition: transform 0.08s, border-color 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .vic-btn:hover { border-color: rgba(224, 188, 114, 0.85); color: #fff; }
+    .vic-btn:active { transform: scale(0.95); }
+
+    .vic-btn-primary {
+      background: linear-gradient(180deg, #64471e 0%, #30200c 100%);
+      border-color: rgba(226, 186, 108, 0.78);
+      color: #fae8c3;
+      padding: 11px 20px;
+      font-size: 14px;
+      border-radius: 13px;
+    }
+
+    /* Minimap container */
+    .minimap-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+      min-width: 110px;
+      max-width: 340px;
+    }
+    .minimap-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 10px;
+      color: #b0a89a;
+    }
+    #minimapCanvas {
+      width: 100%;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(6, 7, 11, 0.9);
+      border: 1px solid rgba(176, 142, 82, 0.25);
+      display: block;
+    }
+
+    .stat-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+    }
+    .stat-col { text-align: center; min-width: 38px; }
+    .stat-k { font-size: 9px; color: #9c9589; }
+    .stat-v { font-size: 12px; font-weight: 800; }
+    .sep { width: 1px; height: 20px; background: rgba(255,255,255,0.1); }
+
+    @keyframes dangerPulse {
+      0%, 100% { border-color: rgba(220, 38, 38, 0.85); box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.5); }
+      50% { border-color: #f87171; box-shadow: 0 0 16px 2px rgba(220, 38, 38, 0.75); }
+    }
+    .danger-pulse { animation: dangerPulse 0.38s infinite; }
+
+    #alertBanner {
+      display: none;
+      background: rgba(110, 18, 24, 0.9);
+      border: 1px solid rgba(248, 113, 113, 0.6);
+      color: #fecaca;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 14px;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+    }
+
+    /* ===== GOTHIC TENSION / HEARTBEAT VISUALIZER ===== */
+    #tensionStrip {
+      width: 100%;
+      max-width: 1240px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 4px;
+    }
+    .tension-label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #a8a092;
+      background: rgba(10, 11, 16, 0.8);
+      border: 1px solid rgba(176, 142, 82, 0.25);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .tension-track {
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(12, 13, 19, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      position: relative;
+    }
+    #tensionFill {
+      height: 100%;
+      width: 12%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #4b5563 0%, #b45309 50%, #dc2626 100%);
+      transition: width 0.1s linear;
+      box-shadow: 0 0 8px rgba(220, 38, 38, 0.4);
+    }
+
+    /* ===== FLOATING TOASTS (GORE & CHECKPOINTS) ===== */
+    #toastBox {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    @keyframes toastPop {
+      0% { opacity: 0; transform: translateY(-8px) scale(0.88); }
+      14% { opacity: 1; transform: translateY(0) scale(1.05); }
+      82% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-10px) scale(0.95); }
+    }
+    .gore-toast {
+      background: rgba(82, 8, 12, 0.94);
+      border: 1px solid rgba(239, 68, 68, 0.85);
+      color: #fee2e2;
+      font-weight: 900;
+      font-size: 15px;
+      padding: 5px 16px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.75);
+      animation: toastPop 1.9s ease-out forwards;
+      white-space: nowrap;
+    }
+    .cp-toast {
+      background: rgba(58, 38, 10, 0.94);
+      border: 1px solid rgba(245, 184, 72, 0.85);
+      color: #fef3c7;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 5px 16px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.75);
+      animation: toastPop 2.1s ease-out forwards;
+      white-space: nowrap;
+    }
+
+    /* ===== DESKTOP KEYBOARD HINT ===== */
+    #desktopHint {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      pointer-events: none;
+      background: rgba(10, 11, 16, 0.82);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 11px;
+      color: #c8c1b4;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+    }
+    kbd {
+      background: #23252f;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 10px;
+      color: #f3d79e;
+      font-family: inherit;
+    }
+
+    /* ===== IPHONE / MOBILE MULTI-TOUCH CONTROLS ===== */
+    #touchControls {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 25;
+      pointer-events: none;
+      padding: 0 12px max(12px, env(safe-area-inset-bottom));
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .touch-cluster {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .touch-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .touch-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(10, 12, 16, 0.85);
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .touch-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .touch-col {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .t-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: radial-gradient(circle at 35% 30%, rgba(38, 41, 50, 0.72), rgba(12, 14, 19, 0.84));
+      border: 1.5px solid rgba(182, 148, 86, 0.42);
+      color: #e6dcc8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+      touch-action: none;
+    }
+    .t-btn.sm { width: 46px; height: 42px; border-radius: 11px; }
+    .t-btn.jump {
+      width: auto;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 11px;
+      flex-direction: row;
+      gap: 4px;
+      font-size: 12px;
+      background: radial-gradient(circle at 35% 30%, rgba(112, 28, 32, 0.82), rgba(40, 10, 14, 0.9));
+      border-color: rgba(239, 98, 98, 0.55);
+      color: #fee2e2;
+    }
+    .t-btn.active {
+      background: radial-gradient(circle at 50% 50%, rgba(196, 148, 62, 0.88), rgba(92, 62, 18, 0.95));
+      border-color: #fde68a;
+      color: #fff;
+      transform: scale(0.92);
+    }
+    .t-btn.jump.active {
+      background: radial-gradient(circle at 50% 50%, rgba(220, 48, 48, 0.92), rgba(108, 16, 16, 0.96));
+      border-color: #fca5a5;
+    }
+
+    /* ===== MODALS ===== */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(4, 5, 8, 0.84);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-bg.hidden { display: none; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 540px;
+      max-height: calc(100dvh - 32px);
+      background: linear-gradient(180deg, #161820 0%, #0a0b0f 100%);
+      border: 1px solid rgba(186, 150, 86, 0.45);
+      border-radius: 22px;
+      padding: 24px 22px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.88);
+      text-align: center;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    .modal-card.wide {
+      max-width: 820px;
+      max-height: 86dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      overflow: hidden;
+      text-align: left;
+    }
+
+    .level-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: rgba(20, 22, 29, 0.92);
+    }
+    .level-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      touch-action: pan-y;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 8px;
+    }
+    .lv-card {
+      text-align: left;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(22, 24, 31, 0.9);
+      border: 1px solid rgba(176, 142, 82, 0.28);
+      cursor: pointer;
+      color: #e5dfd5;
+      transition: border-color 0.15s, transform 0.08s;
+    }
+    .lv-card:hover { border-color: rgba(224, 186, 112, 0.85); transform: translateY(-1px); }
+    .lv-card.cur { border-color: #eab308; box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.45); }
+
+    .ctrl-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      text-align: left;
+      background: rgba(8, 9, 13, 0.85);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin: 14px 0 18px;
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .hide-sm { display: none; }
+    @media (min-width: 720px) { .hide-sm { display: flex; } }
+
+    @media (max-width: 540px) {
+      .hud-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+      .minimap-wrap { grid-column: 1 / 3; grid-row: 2; width: 100%; min-width: 0; max-width: none; }
+      #statusPanel { grid-column: 3; grid-row: 2; justify-self: end; }
+      #hudTop .hud-row > div:last-child { grid-column: 3; grid-row: 1; justify-self: end; }
+    }
+
+    @media (max-width: 380px) {
+      #touchControls { padding-left: 8px; padding-right: 8px; }
+      .touch-row { gap: 4px; }
+      .t-btn { width: 48px; }
+      .t-btn.sm { width: 44px; }
+    }
+
+    @media (max-height: 500px) {
+      #startModal .modal-card { padding: 12px 16px; }
+      #startModal .ctrl-box { margin: 6px 0; padding: 6px 10px; line-height: 1.35; }
+    }
+
+    @media (max-height: 360px) {
+      #startModal .start-actions { position: sticky; bottom: -12px; padding: 4px 0 12px; margin-bottom: -12px; background: #0a0b0f; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- ===== TOP HUD WITH ELEVATION PROFILE MINIMAP ===== -->
+  <div id="hudTop">
+    <div class="hud-row">
+      <div class="hud-panel">
+        <button id="btnLevels" class="vic-btn">📜 <span id="hudLvNum">第1关</span></button>
+        <div class="hide-sm" style="flex-direction:column; min-width:0;">
+          <span id="hudLvName" style="font-size:12px; font-weight:800; color:#f1e8d6;">坍塌高架桥</span>
+          <span id="hudBiome" style="font-size:10px; color:#c8a463;">维多利亚坍塌古镇</span>
+        </div>
+      </div>
+
+      <div class="hud-panel minimap-wrap">
+        <div class="minimap-meta">
+          <span id="hudCpTxt">🏮 存档点 0/4</span>
+          <span id="hudProgTxt" style="color:#f3d79e; font-weight:800;">0%</span>
+        </div>
+        <canvas id="minimapCanvas" width="320" height="24"></canvas>
+      </div>
+
+      <div id="statusPanel" class="hud-panel stat-box">
+        <div class="stat-col">
+          <div class="stat-k">倾角</div>
+          <div id="hudTilt" class="stat-v" style="color:#4ade80;">0°</div>
+        </div>
+        <div class="sep"></div>
+        <div class="stat-col">
+          <div class="stat-k">遗体</div>
+          <div id="hudCorpseState" class="stat-v" style="color:#4ade80;">完好</div>
+        </div>
+        <div class="sep hide-sm"></div>
+        <div class="stat-col hide-sm">
+          <div class="stat-k">用时</div>
+          <div id="hudTimer" class="stat-v" style="font-family:monospace; color:#d6cfc2;">00:00</div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:4px; pointer-events:auto;">
+        <button id="btnBgm" class="vic-btn" title="背景音乐开关 (M)">🎵</button>
+        <button id="btnSfx" class="vic-btn" title="音效开关">🔊</button>
+        <button id="btnTouch" class="vic-btn" title="触控开关">📱</button>
+        <button id="btnRespawn" class="vic-btn" title="回到存档点 (R)">🏮</button>
+        <button id="btnRestart" class="vic-btn" title="从头重开 (Shift+R)">🔄</button>
+      </div>
+    </div>
+    <div id="tensionStrip">
+      <span id="tensionLabel" class="tension-label">🕯️ 阴森潜行</span>
+      <div class="tension-track"><div id="tensionFill"></div></div>
+    </div>
+    <div id="alertBanner">💨 峡谷阵风来袭！压低重心稳住遗体！</div>
+  </div>
+
+  <!-- ===== FLOATING TOASTS ===== -->
+  <div id="toastBox"></div>
+
+  <!-- ===== DESKTOP KEYBOARD HINT ===== -->
+  <div id="desktopHint">
+    <span><strong style="color:#7dd3fc;">P1(后):</strong> <kbd>A</kbd><kbd>D</kbd> 移 · <kbd>W</kbd><kbd>S</kbd> 臂 · <kbd>Space</kbd>/<kbd>E</kbd> 跳</span>
+    <span style="opacity:0.3;">|</span>
+    <span><strong style="color:#fcd34d;">P2(前):</strong> <kbd>←</kbd><kbd>→</kbd> 移 · <kbd>↑</kbd><kbd>↓</kbd> 臂 · <kbd>Enter</kbd>/<kbd>Shift</kbd>/<kbd>L</kbd> 跳</span>
+    <span style="opacity:0.3;">|</span>
+    <span><kbd>R</kbd> 存档点 · <kbd>Shift+R</kbd> 重开 · <kbd>Esc</kbd> 选关</span>
+  </div>
+
+  <!-- ===== IPHONE / MULTI-TOUCH CONTROLS ===== -->
+  <div id="touchControls">
+    <div class="touch-cluster">
+      <div class="touch-header">
+        <span class="touch-tag" style="color:#7dd3fc; border-color:rgba(125,211,252,0.35);">P1 后方</span>
+        <button data-ctrl="p1Jump" class="t-btn jump">⬆ 跳跃</button>
+      </div>
+      <div class="touch-row">
+        <button data-ctrl="p1Left" class="t-btn"><span style="font-size:18px; line-height:1;">◀</span><span style="font-size:9px; opacity:0.75;">后退</span></button>
+        <button data-ctrl="p1Right" class="t-btn"><span style="font-size:18px; line-height:1;">▶</span><span style="font-size:9px; opacity:0.75;">前进</span></button>
+        <div class="touch-col">
+          <button data-ctrl="p1Up" class="t-btn sm"><span style="font-size:13px; line-height:1;">▲</span><span style="font-size:8px; opacity:0.75;">抬臂</span></button>
+          <button data-ctrl="p1Down" class="t-btn sm"><span style="font-size:13px; line-height:1;">▼</span><span style="font-size:8px; opacity:0.75;">放低</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="touch-cluster" style="align-items:flex-end;">
+      <div class="touch-header">
+        <button data-ctrl="p2Jump" class="t-btn jump">⬆ 跳跃</button>
+        <span class="touch-tag" style="color:#fcd34d; border-color:rgba(252,211,77,0.35);">P2 前方</span>
+      </div>
+      <div class="touch-row">
+        <div class="touch-col">
+          <button data-ctrl="p2Up" class="t-btn sm"><span style="font-size:13px; line-height:1;">▲</span><span style="font-size:8px; opacity:0.75;">抬臂</span></button>
+          <button data-ctrl="p2Down" class="t-btn sm"><span style="font-size:13px; line-height:1;">▼</span><span style="font-size:8px; opacity:0.75;">放低</span></button>
+        </div>
+        <button data-ctrl="p2Left" class="t-btn"><span style="font-size:18px; line-height:1;">◀</span><span style="font-size:9px; opacity:0.75;">后退</span></button>
+        <button data-ctrl="p2Right" class="t-btn"><span style="font-size:18px; line-height:1;">▶</span><span style="font-size:9px; opacity:0.75;">前进</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== START MODAL ===== -->
+  <div id="startModal" class="modal-bg">
+    <div class="modal-card">
+      <div style="font-size:11px; letter-spacing:0.24em; color:#c8a463; font-weight:800; margin-bottom:4px;">MIDNIGHT PALLBEARERS</div>
+      <h1 class="serif" style="font-size:30px; font-weight:900; color:#f4e6c8; margin-bottom:8px;">午夜抬棺</h1>
+      <p style="font-size:13px; color:#a8a092; line-height:1.6;">
+        20 座绵延万米的天险绝壁关卡（每关约 3–4 分钟硬核护送）。<br/>
+        跨越无底断路、碎裂危石、深渊跷跷板与升降木台，点亮<strong style="color:#fcd34d;">引魂灯存档点</strong>，防止遗体坠崖或<strong style="color:#f87171;">四分五裂</strong>！
+      </p>
+
+      <div class="ctrl-box">
+        <div>
+          <div style="color:#7dd3fc; font-weight:800; margin-bottom:2px;">👤 后方入殓师 (P1)</div>
+          <div>移动：<kbd>A</kbd> <kbd>D</kbd></div>
+          <div>手臂：<kbd>W</kbd> 抬高 / <kbd>S</kbd> 放低</div>
+          <div>跳跃：<kbd>Space</kbd> / <kbd>E</kbd></div>
+        </div>
+        <div>
+          <div style="color:#fcd34d; font-weight:800; margin-bottom:2px;">👤 前方入殓师 (P2)</div>
+          <div>移动：<kbd>←</kbd> <kbd>→</kbd></div>
+          <div>手臂：<kbd>↑</kbd> 抬高 / <kbd>↓</kbd> 放低</div>
+          <div>跳跃：<kbd>Enter</kbd> / <kbd>Shift</kbd> / <kbd>L</kbd></div>
+        </div>
+        <div style="grid-column:1/-1; border-top:1px solid rgba(255,255,255,0.08); padding-top:8px; color:#9c9488; font-size:11px;">
+          💡 陡坡上下行请实时用 W/S 与 ↑/↓ 调平棺材；遇到断路请两人同步起跳；按 <kbd>R</kbd> 随时回到最近引魂灯存档点。
+        </div>
+      </div>
+
+      <div class="start-actions" style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button id="btnPlay" class="vic-btn vic-btn-primary" style="flex:1; min-width:200px;">🔊 开启音效 · 启程抬棺 (第1关)</button>
+        <button id="btnStartLevels" class="vic-btn" style="padding:11px 18px; font-size:14px;">📜 选择关卡 (20关)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== LEVEL SELECT MODAL ===== -->
+  <div id="levelModal" class="modal-bg hidden">
+    <div class="modal-card wide">
+      <div class="level-header">
+        <div>
+          <h2 class="serif" style="font-size:20px; color:#f3d79e;">20 关天险绝壁挑战（全部解锁）</h2>
+          <div style="font-size:11px; color:#9a9285;">每关 10,500px–16,500px · 沿途引魂灯存档点 · 3–4 分钟硬核护送</div>
+        </div>
+        <button id="btnCloseLevels" class="vic-btn">✕ 关闭</button>
+      </div>
+      <div id="levelBody" class="level-body"></div>
+    </div>
+  </div>
+
+  <!-- ===== RESULT MODAL ===== -->
+  <div id="resultModal" class="modal-bg hidden">
+    <div class="modal-card">
+      <div id="resIcon" style="font-size:48px; margin-bottom:6px;">💀</div>
+      <h2 id="resTitle" class="serif" style="font-size:26px; font-weight:900; color:#f87171; margin-bottom:6px;">遗体四分五裂！</h2>
+      <p id="resSub" style="font-size:13px; color:#b5ada0; margin-bottom:16px;">惨烈的撞击让逝者散落深渊……</p>
+      <div id="resStats" style="display:none; background:rgba(8,9,13,0.85); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:12px; margin-bottom:18px;">
+        <div id="resStars" style="font-size:26px; letter-spacing:4px; margin-bottom:6px;">⭐⭐⭐</div>
+        <div style="display:flex; justify-content:space-around; font-size:12px; color:#c8c0b4;">
+          <span>用时：<strong id="resTime" style="color:#fcd34d;">00:00</strong></span>
+          <span>完整度：<strong id="resIntact" style="color:#4ade80;">10/10</strong></span>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+        <button id="btnResPrimary" class="vic-btn vic-btn-primary" style="flex:1; min-width:150px;">🏮 回到存档点 (R)</button>
+        <button id="btnResRestart" class="vic-btn" style="padding:11px 14px;">🔄 从头开始</button>
+        <button id="btnResLevels" class="vic-btn" style="padding:11px 14px;">📜 选关</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /***********************************************************************
+       * MIDNIGHT PALLBEARERS (午夜抬棺)
+       * Zero-dependency pure Canvas 2D + Deterministic 60Hz Physics + Web Audio
+       ***********************************************************************/
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const mmCanvas = document.getElementById('minimapCanvas');
+      const mmCtx = mmCanvas.getContext('2d');
+
+      const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const hypot = (x, y) => Math.sqrt(x * x + y * y);
+
+      // Deterministic PRNG (Mulberry32) so each of the 20 levels is identical every play
+      function makeRNG(seed) {
+        let s = seed >>> 0;
+        return function () {
+          s = (s + 0x6D2B79F5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // =====================================================================
+      // 2. CINEMATIC SUSPENSE & THRILLER PROCEDURAL WEB AUDIO ENGINE
+      // =====================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.ready = false;
+          this.bgmMuted = false;
+          this.sfxMuted = false;
+
+          this.masterGain = null;
+          this.bgmGain = null;
+          this.sfxGain = null;
+          this.reverbNode = null;
+          this.reverbGain = null;
+
+          // Continuous Layer 1: Sub-Drone & Stereo Canyon Wind
+          this.droneFilter = null;
+          this.droneGain = null;
+          this.windFilter = null;
+          this.windGain = null;
+          this.boulderFilter = null;
+          this.boulderGain = null;
+
+          // Lookahead BGM Sequencer State
+          this.nextNoteTime = 0;
+          this.stepIdx = 0;
+          this.schedTimer = null;
+
+          // Dynamic Tension & Adaptive Layer State
+          this.tension = 0.08;
+          this.biomeId = 'town';
+          this.isPlaying = false;
+          this.hbTimer = 0;
+          this.hornCooldown = 0;
+          this.tremoloCooldown = 0;
+          this.noiseBuf = null;
+          this.pinkBuf = null;
+        }
+
+        init() {
+          if (this.ready) {
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return;
+          }
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            this.ctx = new AC();
+            this.ready = true;
+
+            // Master Signal Chain: Master -> DynamicsCompressor -> Destination
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = 0.92;
+            const comp = this.ctx.createDynamicsCompressor();
+            comp.threshold.value = -14;
+            comp.knee.value = 18;
+            comp.ratio.value = 6;
+            comp.attack.value = 0.005;
+            comp.release.value = 0.18;
+
+            this.masterGain.connect(comp);
+            comp.connect(this.ctx.destination);
+
+            // Sub-buses
+            this.bgmGain = this.ctx.createGain();
+            this.bgmGain.gain.value = this.bgmMuted ? 0 : 0.72;
+            this.bgmGain.connect(this.masterGain);
+
+            this.sfxGain = this.ctx.createGain();
+            this.sfxGain.gain.value = this.sfxMuted ? 0 : 0.95;
+            this.sfxGain.connect(this.masterGain);
+
+            // 2.4-second Dark Cathedral / Canyon Stereo Convolver Reverb
+            this.reverbNode = this.ctx.createConvolver();
+            this.reverbNode.buffer = this.createReverbIR(2.4, 2.8);
+            this.reverbGain = this.ctx.createGain();
+            this.reverbGain.gain.value = 0.38;
+            this.reverbNode.connect(this.reverbGain);
+            this.reverbGain.connect(this.masterGain);
+
+            // Reusable White & Pink Noise Buffers
+            this.noiseBuf = this.createNoiseBuffer(2.0, false);
+            this.pinkBuf = this.createNoiseBuffer(3.0, true);
+
+            // Start Continuous Atmospheric Layers
+            this.setupDroneAndWind();
+
+            // Start 100ms Lookahead BGM Sequencer
+            this.nextNoteTime = this.ctx.currentTime + 0.08;
+            this.schedTimer = setInterval(() => this.scheduleLoop(), 50);
+          } catch (_) {}
+        }
+
+        createReverbIR(duration, decay) {
+          const rate = this.ctx.sampleRate;
+          const len = Math.floor(rate * duration);
+          const buf = this.ctx.createBuffer(2, len, rate);
+          for (let ch = 0; ch < 2; ch++) {
+            const d = buf.getChannelData(ch);
+            for (let i = 0; i < len; i++) {
+              const t = i / len;
+              const env = Math.pow(1 - t, decay);
+              // Early dark stone reflections + smooth tail
+              d[i] = (Math.random() * 2 - 1) * env * (i < rate * 0.04 ? 0.65 : 0.42);
+            }
+          }
+          return buf;
+        }
+
+        createNoiseBuffer(seconds, isPink) {
+          const rate = this.ctx.sampleRate;
+          const len = Math.floor(rate * seconds);
+          const buf = this.ctx.createBuffer(2, len, rate);
+          for (let ch = 0; ch < 2; ch++) {
+            const d = buf.getChannelData(ch);
+            let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+            for (let i = 0; i < len; i++) {
+              const w = Math.random() * 2 - 1;
+              if (isPink) {
+                b0 = 0.99886 * b0 + w * 0.0555179;
+                b1 = 0.99332 * b1 + w * 0.0750759;
+                b2 = 0.96900 * b2 + w * 0.1538520;
+                b3 = 0.86650 * b3 + w * 0.3104856;
+                b4 = 0.55000 * b4 + w * 0.5329522;
+                b5 = -0.7616 * b5 - w * 0.0168980;
+                d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.09;
+                b6 = w * 0.115926;
+              } else {
+                d[i] = w;
+              }
+            }
+          }
+          return buf;
+        }
+
+        setupDroneAndWind() {
+          if (!this.ctx) return;
+          // Layer 1A: Detuned Dark Minor Sub-Drone (D1 36.71Hz, A1 55Hz, dissonant Eb2 77.78Hz)
+          this.droneFilter = this.ctx.createBiquadFilter();
+          this.droneFilter.type = 'lowpass';
+          this.droneFilter.frequency.value = 140;
+          this.droneFilter.Q.value = 2.2;
+
+          this.droneGain = this.ctx.createGain();
+          this.droneGain.gain.value = 0.09;
+
+          const droneFreqs = [36.71, 55.0, 77.78];
+          const droneTypes = ['sawtooth', 'triangle', 'sine'];
+          droneFreqs.forEach((f, idx) => {
+            const o = this.ctx.createOscillator();
+            o.type = droneTypes[idx];
+            o.frequency.value = f;
+            o.detune.value = (idx - 1) * 7;
+            const g = this.ctx.createGain();
+            g.gain.value = idx === 2 ? 0.18 : 0.45;
+            o.connect(g);
+            g.connect(this.droneFilter);
+            o.start();
+          });
+
+          // Slow LFO modulating drone cutoff for breathing dread
+          const lfo = this.ctx.createOscillator();
+          const lfoGain = this.ctx.createGain();
+          lfo.frequency.value = 0.14;
+          lfoGain.gain.value = 45;
+          lfo.connect(lfoGain);
+          lfoGain.connect(this.droneFilter.frequency);
+          lfo.start();
+
+          this.droneFilter.connect(this.droneGain);
+          this.droneGain.connect(this.bgmGain);
+          this.droneGain.connect(this.reverbNode);
+
+          // Layer 1B: Stereo Pink-Noise Canyon / Graveyard Wind
+          const wSrc = this.ctx.createBufferSource();
+          wSrc.buffer = this.pinkBuf;
+          wSrc.loop = true;
+          this.windFilter = this.ctx.createBiquadFilter();
+          this.windFilter.type = 'bandpass';
+          this.windFilter.frequency.value = 280;
+          this.windFilter.Q.value = 1.8;
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.value = 0.04;
+          wSrc.connect(this.windFilter);
+          this.windFilter.connect(this.windGain);
+          this.windGain.connect(this.bgmGain);
+          this.windGain.connect(this.reverbNode);
+          wSrc.start();
+
+          // Continuous Distance-Attenuated Boulder Rumble
+          const bSrc = this.ctx.createBufferSource();
+          bSrc.buffer = this.pinkBuf;
+          bSrc.loop = true;
+          this.boulderFilter = this.ctx.createBiquadFilter();
+          this.boulderFilter.type = 'lowpass';
+          this.boulderFilter.frequency.value = 110;
+          this.boulderGain = this.ctx.createGain();
+          this.boulderGain.gain.value = 0;
+          bSrc.connect(this.boulderFilter);
+          this.boulderFilter.connect(this.boulderGain);
+          this.boulderGain.connect(this.sfxGain);
+          bSrc.start();
+        }
+
+        toggleBgm() {
+          this.bgmMuted = !this.bgmMuted;
+          if (this.bgmGain && this.ctx) {
+            this.bgmGain.gain.setTargetAtTime(this.bgmMuted ? 0 : 0.72, this.ctx.currentTime, 0.08);
+          }
+          return this.bgmMuted;
+        }
+
+        toggleSfx() {
+          this.sfxMuted = !this.sfxMuted;
+          if (this.sfxGain && this.ctx) {
+            this.sfxGain.gain.setTargetAtTime(this.sfxMuted ? 0 : 0.95, this.ctx.currentTime, 0.05);
+          }
+          return this.sfxMuted;
+        }
+
+        // Called every frame from stepPhysics
+        update(dt, state) {
+          this.biomeId = state.biomeId || 'town';
+          this.isPlaying = !!state.active;
+          this.tension = lerp(this.tension, clamp(state.tension, 0, 1), Math.min(1, dt * 4.5));
+
+          if (!this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+
+          // Modulate Drone & Wind dynamically with Tension, Abyss & Gusts
+          const windLvl = Math.min(0.28, 0.035 + Math.abs(state.wind) * 0.22 + (state.nearAbyss ? 0.07 : 0));
+          this.windGain.gain.setTargetAtTime(windLvl, now, 0.14);
+          this.windFilter.frequency.setTargetAtTime(240 + Math.abs(state.wind) * 520 + this.tension * 220, now, 0.16);
+
+          this.droneFilter.frequency.setTargetAtTime(115 + this.tension * 260, now, 0.2);
+          this.droneGain.gain.setTargetAtTime(0.075 + this.tension * 0.09, now, 0.2);
+
+          // Boulder rumble proximity
+          this.boulderGain.gain.setTargetAtTime(clamp(state.boulderProx, 0, 1) * 0.28, now, 0.08);
+
+          if (!this.isPlaying || this.bgmMuted) return;
+
+          // Layer 3A: Visceral Dual-Thump Heartbeat ("Lub-Dub") when Tension > 0.35 (65 -> 155 BPM)
+          if (this.tension > 0.35) {
+            const normT = clamp((this.tension - 0.35) / 0.65, 0, 1);
+            const bpm = 65 + normT * 90;
+            const beatSec = 60 / bpm;
+            this.hbTimer += dt;
+            if (this.hbTimer >= beatSec) {
+              this.hbTimer = 0;
+              const vol = 0.09 + normT * 0.22;
+              this.playHeartbeat(now, vol);
+            }
+          } else {
+            this.hbTimer = 0;
+          }
+
+          // Layer 3B: Hitchcock Dissonant Tremolo Strings when Tension > 0.52
+          this.tremoloCooldown = Math.max(0, this.tremoloCooldown - dt);
+          if (this.tension > 0.52 && this.tremoloCooldown <= 0) {
+            this.tremoloCooldown = 1.9 - this.tension * 0.8;
+            this.playDissonantStrings(now, (this.tension - 0.5) * 0.26);
+          }
+
+          // Layer 3C: Cinematic Horror Brass Horn Swell ("BWAAAM") when Tension > 0.72
+          this.hornCooldown = Math.max(0, this.hornCooldown - dt);
+          if (this.tension > 0.72 && this.hornCooldown <= 0) {
+            this.hornCooldown = 4.2;
+            this.playHorrorHorn(now, 0.24);
+          }
+        }
+
+        // Lookahead 16th-Note BGM Scheduler
+        scheduleLoop() {
+          if (!this.ctx || this.ctx.state !== 'running' || this.bgmMuted) return;
+          const lookahead = 0.12;
+          while (this.nextNoteTime < this.ctx.currentTime + lookahead) {
+            this.scheduleStep(this.stepIdx, this.nextNoteTime);
+            // Tempo scales smoothly from eerie 82 BPM up to urgent 118 BPM
+            const bpm = 82 + this.tension * 36;
+            const sixteenth = (60 / bpm) / 4;
+            this.nextNoteTime += sixteenth;
+            this.stepIdx = (this.stepIdx + 1) % 32;
+          }
+        }
+
+        scheduleStep(step, t) {
+          if (!this.isPlaying && step % 4 !== 0) return; // Sparse eerie ambiance on menu
+
+          // Urgent 16th-note thriller ticking pulse when Tension > 0.50
+          if (this.isPlaying && this.tension > 0.50) {
+            const accent = step % 4 === 0 ? 1.0 : 0.45;
+            this.playTick(t, (this.tension - 0.48) * 0.14 * accent, step % 2 === 0 ? 3200 : 4800);
+          }
+
+          // Biome-Distinct Layer 2 Ostinato
+          if (this.biomeId === 'town') {
+            // Clockwork ticking on 8th notes
+            if (step % 2 === 0) this.playTick(t, 0.045, step % 4 === 0 ? 1850 : 2400);
+            // D Harmonic Minor Harpsichord Arpeggio: D3, F3, A3, Bb3, A3, F3, E3, C#3
+            const arp = [146.83, 174.61, 220.0, 233.08, 220.0, 174.61, 164.81, 138.59];
+            if (step % 2 === 0) {
+              this.playPluck(t, arp[(step / 2) % arp.length], 0.065 + this.tension * 0.03);
+            }
+            // Bowed Dark Cello Bass on bar starts
+            if (step === 0 || step === 16) {
+              this.playBowedBass(t, step === 0 ? 73.42 : 69.30, 1.4, 0.11);
+            }
+          } else if (this.biomeId === 'mud') {
+            // Ominous Low Pulsing Sub-Bass
+            if (step % 4 === 0) {
+              this.playSubPulse(t, step < 16 ? 55.0 : 51.91, 0.14);
+            }
+            // Creeping Phrygian Minor (D-Eb-F-G-A-Bb-C) Muted Metallic Chimes
+            const phr = [293.66, 311.13, 349.23, 311.13, 293.66, 261.63, 233.08, 220.0];
+            if (step % 4 === 2) {
+              this.playMetallicChime(t, phr[Math.floor(step / 4) % phr.length], 0.055);
+            }
+            // Echoing Swamp Drips
+            if (step === 7 || step === 23) this.playSwampDrip(t);
+          } else if (this.biomeId === 'mountain') {
+            // Thriller War-Taiko / Deep Timpani Rhythm
+            const taikoSteps = [0, 6, 8, 14, 16, 22, 24, 28, 30];
+            if (taikoSteps.includes(step)) {
+              const heavy = step % 8 === 0;
+              this.playTaiko(t, heavy ? 62 : 88, heavy ? 0.22 : 0.13);
+            }
+            // Sharp Staccato Minor Strings + Eerie Tritone (G#3 207.65Hz)
+            const stacc = [146.83, 146.83, 174.61, 207.65, 220.0, 207.65, 174.61, 155.56];
+            if (step % 2 === 0) {
+              this.playStaccatoString(t, stacc[(step / 2) % stacc.length], 0.055 + this.tension * 0.04);
+            }
+          } else {
+            // Storm Graveyard: Full Dark Gothic Pipe Organ Minor Chords + Driving Percussion
+            if (step === 0 || step === 16) {
+              const chord = step === 0 ? [73.42, 110.0, 146.83, 174.61] : [69.30, 103.83, 138.59, 164.81];
+              this.playPipeOrganChord(t, chord, 1.5, 0.095);
+            }
+            if (step % 4 === 0 || step % 8 === 6) {
+              this.playTaiko(t, step % 8 === 0 ? 58 : 82, 0.19);
+            }
+          }
+        }
+
+        // ---- SYNTHESIS INSTRUMENTS ----
+        playHeartbeat(t, vol) {
+          const thump = (start, f0, f1, v) => {
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f0, start);
+            o.frequency.exponentialRampToValueAtTime(f1, start + 0.11);
+            g.gain.setValueAtTime(0.001, start);
+            g.gain.linearRampToValueAtTime(v, start + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+            o.connect(g); g.connect(this.bgmGain);
+            o.start(start); o.stop(start + 0.16);
+          };
+          thump(t, 76, 30, vol);
+          thump(t + 0.15, 62, 26, vol * 0.72);
+        }
+
+        playDissonantStrings(t, vol) {
+          // Hitchcock-style minor-second / tritone tremolo screech
+          [622.25, 659.25].forEach((freq) => {
+            const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+            o.type = 'sawtooth';
+            o.frequency.setValueAtTime(freq, t);
+            o.frequency.linearRampToValueAtTime(freq * 1.03, t + 0.85);
+            f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 2.5;
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(vol * 0.32, t + 0.25);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+            o.connect(f); f.connect(g);
+            g.connect(this.bgmGain); g.connect(this.reverbNode);
+            o.start(t); o.stop(t + 0.92);
+          });
+        }
+
+        playHorrorHorn(t, vol) {
+          // Cinematic "BWAAAM" low brass swell
+          [55.0, 55.4, 82.41].forEach((freq, i) => {
+            const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+            o.type = 'sawtooth';
+            o.frequency.setValueAtTime(freq, t);
+            f.type = 'lowpass';
+            f.frequency.setValueAtTime(90, t);
+            f.frequency.exponentialRampToValueAtTime(680, t + 0.55);
+            f.frequency.exponentialRampToValueAtTime(140, t + 1.8);
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(vol * (i === 2 ? 0.45 : 0.6), t + 0.25);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 1.85);
+            o.connect(f); f.connect(g);
+            g.connect(this.bgmGain); g.connect(this.reverbNode);
+            o.start(t); o.stop(t + 1.9);
+          });
+        }
+
+        playTick(t, vol, freq) {
+          const n = this.ctx.createBufferSource();
+          n.buffer = this.noiseBuf;
+          const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+          f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 5.0;
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.028);
+          n.connect(f); f.connect(g); g.connect(this.bgmGain);
+          n.start(t); n.stop(t + 0.032);
+        }
+
+        playPluck(t, freq, vol) {
+          const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, t);
+          f.type = 'lowpass'; f.frequency.setValueAtTime(1400, t);
+          f.frequency.exponentialRampToValueAtTime(220, t + 0.26);
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+          o.connect(f); f.connect(g);
+          g.connect(this.bgmGain); g.connect(this.reverbNode);
+          o.start(t); o.stop(t + 0.32);
+        }
+
+        playBowedBass(t, freq, dur, vol) {
+          const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, t);
+          f.type = 'lowpass'; f.frequency.value = 260;
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(vol, t + 0.35);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(f); f.connect(g);
+          g.connect(this.bgmGain); g.connect(this.reverbNode);
+          o.start(t); o.stop(t + dur + 0.04);
+        }
+
+        playSubPulse(t, freq, vol) {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+          o.connect(g); g.connect(this.bgmGain);
+          o.start(t); o.stop(t + 0.35);
+        }
+
+        playMetallicChime(t, freq, vol) {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+          o.connect(g); g.connect(this.bgmGain); g.connect(this.reverbNode);
+          o.start(t); o.stop(t + 0.58);
+        }
+
+        playSwampDrip(t) {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(520 + Math.random() * 220, t);
+          o.frequency.exponentialRampToValueAtTime(1180, t + 0.08);
+          g.gain.setValueAtTime(0.035, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+          o.connect(g); g.connect(this.reverbNode);
+          o.start(t); o.stop(t + 0.1);
+        }
+
+        playTaiko(t, freq, vol) {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(freq * 1.65, t);
+          o.frequency.exponentialRampToValueAtTime(freq * 0.55, t + 0.24);
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          o.connect(g); g.connect(this.bgmGain); g.connect(this.reverbNode);
+          o.start(t); o.stop(t + 0.3);
+        }
+
+        playStaccatoString(t, freq, vol) {
+          const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, t);
+          f.type = 'bandpass'; f.frequency.value = freq * 2.5; f.Q.value = 1.6;
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          o.connect(f); f.connect(g); g.connect(this.bgmGain); g.connect(this.reverbNode);
+          o.start(t); o.stop(t + 0.14);
+        }
+
+        playPipeOrganChord(t, freqs, dur, vol) {
+          freqs.forEach((freq) => {
+            const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, t);
+            o.detune.value = (Math.random() - 0.5) * 9;
+            f.type = 'lowpass'; f.frequency.value = 620;
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(vol / freqs.length, t + 0.12);
+            g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            o.connect(f); f.connect(g);
+            g.connect(this.bgmGain); g.connect(this.reverbNode);
+            o.start(t); o.stop(t + dur + 0.05);
+          });
+        }
+
+        // ---- LAYER 4: DRAMATIC EVENT STINGERS ----
+        playCheckpointBell() {
+          if (!this.ctx || this.sfxMuted) return;
+          const t = this.ctx.currentTime;
+          // Deep reverberant church bell (inharmonic FM partials) + minor-9th chime
+          [220, 440, 523.25, 659.25, 880 * 1.18].forEach((freq, i) => {
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = i === 0 ? 'sine' : 'triangle';
+            o.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.14 / (i + 1), t);
+            g.gain.exponentialRampToValueAtTime(0.0008, t + 2.2 - i * 0.2);
+            o.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+            o.start(t); o.stop(t + 2.3);
+          });
+        }
+
+        playWinCadence() {
+          if (!this.ctx || this.sfxMuted) return;
+          const t = this.ctx.currentTime;
+          // Grand Gothic Organ Cadence + Cathedral Bell Toll
+          this.playPipeOrganChord(t, [146.83, 174.61, 220.0, 293.66], 2.8, 0.24);
+          this.playCheckpointBell();
+        }
+
+        playHorrorSting() {
+          if (!this.ctx || this.sfxMuted) return;
+          const t = this.ctx.currentTime;
+          // High-pitched dissonant violin screech glissando
+          [932.33, 987.77].forEach((freq) => {
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = 'sawtooth';
+            o.frequency.setValueAtTime(freq, t);
+            o.frequency.exponentialRampToValueAtTime(freq * 1.42, t + 0.55);
+            g.gain.setValueAtTime(0.11, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+            o.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+            o.start(t); o.stop(t + 0.68);
+          });
+          // Dramatic sub-bass drop + heavy funeral bell
+          this.playPulse(95, 22, 0.9, 0.34, 'sine');
+          this.playPulse(130.81, 130.81, 1.8, 0.14, 'triangle');
+        }
+
+        // ---- VISCERAL FOLEY & HAZARD SFX ----
+        playPulse(f0, f1, dur, vol, type = 'sine') {
+          if (!this.ctx || this.sfxMuted) return;
+          const t = this.ctx.currentTime;
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f0, t);
+          o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + dur + 0.02);
+          o.connect(g); g.connect(this.sfxGain);
+          o.start(t); o.stop(t + dur + 0.03);
+        }
+
+        playStep(surface) {
+          if (!this.ctx || this.sfxMuted) return;
+          if (surface === 'mud') {
+            this.playPulse(110, 38, 0.085, 0.07, 'sine');
+          } else if (surface === 'wood') {
+            this.playPulse(195, 62, 0.06, 0.065, 'triangle');
+          } else {
+            this.playPulse(165 + Math.random() * 35, 48, 0.045, 0.055, 'triangle');
+          }
+        }
+
+        playJump() {
+          if (!this.ctx || this.sfxMuted) return;
+          const t = this.ctx.currentTime;
+          this.playPulse(115, 240, 0.11, 0.08, 'sine');
+          // Cloth whoosh
+          const n = this.ctx.createBufferSource(); n.buffer = this.noiseBuf;
+          const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+          f.type = 'bandpass'; f.frequency.setValueAtTime(420, t); f.frequency.exponentialRampToValueAtTime(1200, t + 0.11);
+          g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          n.connect(f); f.connect(g); g.connect(this.sfxGain);
+          n.start(t); n.stop(t + 0.13);
+        }
+
+        playLand() { this.playPulse(95, 28, 0.1, 0.11, 'triangle'); }
+
+        playCrumbleTick(progress) {
+          if (!this.ctx || this.sfxMuted) return;
+          const freq = 320 + progress * 680;
+          this.playPulse(freq, freq * 0.65, 0.055, 0.09, 'sawtooth');
+        }
+
+        playCrumbleCollapse() {
+          if (!this.ctx || this.sfxMuted) return;
+          const t = this.ctx.currentTime;
+          const n = this.ctx.createBufferSource(); n.buffer = this.pinkBuf;
+          const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+          f.type = 'lowpass'; f.frequency.setValueAtTime(480, t); f.frequency.exponentialRampToValueAtTime(90, t + 0.55);
+          g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+          n.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          n.start(t); n.stop(t + 0.6);
+        }
+
+        playCreak() {
+          if (!this.ctx || this.sfxMuted) return;
+          const t = this.ctx.currentTime, base = 160 + Math.random() * 75;
+          const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(base, t);
+          o.frequency.linearRampToValueAtTime(base * 0.62, t + 0.19);
+          f.type = 'bandpass'; f.frequency.value = 390; f.Q.value = 3.2;
+          g.gain.setValueAtTime(0.045, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.2);
+          o.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          o.start(t); o.stop(t + 0.22);
+        }
+
+        playThud(power) { this.playPulse(105, 24, 0.13, Math.min(0.26, 0.06 + power * 0.18), 'sine'); }
+
+        playThunder() {
+          if (!this.ctx || this.sfxMuted) return;
+          const t = this.ctx.currentTime;
+          // Sharp electric crack + rolling stereo thunder
+          const n = this.ctx.createBufferSource(); n.buffer = this.pinkBuf;
+          const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+          f.type = 'lowpass'; f.frequency.setValueAtTime(2200, t); f.frequency.exponentialRampToValueAtTime(110, t + 1.3);
+          g.gain.setValueAtTime(0.36, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+          n.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          n.start(t); n.stop(t + 1.5);
+        }
+
+        playAbyssFall() {
+          if (!this.ctx || this.sfxMuted) return;
+          const t = this.ctx.currentTime;
+          // Downward whistling wind + distant crash
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(580, t);
+          o.frequency.exponentialRampToValueAtTime(110, t + 1.1);
+          g.gain.setValueAtTime(0.09, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 1.15);
+          o.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          o.start(t); o.stop(t + 1.2);
+          this.playHorrorSting();
+        }
+
+        playBoneSnap() {
+          if (!this.ctx || this.sfxMuted) return;
+          const t = this.ctx.currentTime;
+          // 1. Crisp woody bone crack transient
+          const n = this.ctx.createBufferSource(); n.buffer = this.noiseBuf;
+          const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+          f.type = 'bandpass'; f.frequency.value = 1650; f.Q.value = 1.6;
+          g.gain.setValueAtTime(0.38, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+          n.connect(f); f.connect(g); g.connect(this.sfxGain); g.connect(this.reverbNode);
+          n.start(t); n.stop(t + 0.16);
+          // 2. Wet tear / sub-bass punch
+          this.playPulse(210, 32, 0.18, 0.26, 'sawtooth');
+        }
+      }
+      const audio = new SoundEngine();
+
+      // Reliable iOS / Browser Web Audio Unlock on any user gesture
+      ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => {
+        window.addEventListener(ev, () => audio.init(), { passive: true });
+      });
+
+      // =====================================================================
+      // 3. PROCEDURAL DARK VICTORIAN TEXTURES, BIOMES & 20 MASSIVE LEVELS
+      // =====================================================================
+      const Tex = {};
+
+      function makePattern(size, drawFn) {
+        const off = document.createElement('canvas');
+        off.width = size;
+        off.height = size;
+        const octx = off.getContext('2d');
+        drawFn(octx, size);
+        return ctx.createPattern(off, 'repeat');
+      }
+
+      function buildTextures() {
+        // Weathered dark oak grain for coffin & wooden bridges
+        Tex.oak = makePattern(64, (c, s) => {
+          c.fillStyle = '#362013';
+          c.fillRect(0, 0, s, s);
+          for (let y = 0; y < s; y += 3) {
+            c.fillStyle = y % 6 === 0 ? 'rgba(18, 9, 4, 0.42)' : 'rgba(92, 58, 32, 0.22)';
+            c.fillRect(0, y, s, 1.5);
+          }
+          c.strokeStyle = 'rgba(12, 6, 2, 0.35)';
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(0, 20); c.bezierCurveTo(22, 16, 42, 26, s, 20);
+          c.moveTo(0, 48); c.bezierCurveTo(18, 54, 46, 42, s, 48);
+          c.stroke();
+        });
+
+        // Crimson velvet interior lining
+        Tex.velvet = makePattern(32, (c, s) => {
+          c.fillStyle = '#420a14';
+          c.fillRect(0, 0, s, s);
+          c.fillStyle = 'rgba(110, 18, 34, 0.28)';
+          for (let i = 0; i < 24; i++) {
+            c.fillRect((i * 13) % s, (i * 7) % s, 3, 2);
+          }
+        });
+
+        // Wet Victorian cobblestone
+        Tex.cobble = makePattern(64, (c, s) => {
+          c.fillStyle = '#1b1d24';
+          c.fillRect(0, 0, s, s);
+          c.strokeStyle = '#0e1015';
+          c.lineWidth = 2;
+          for (let row = 0; row < 4; row++) {
+            const off = (row % 2) * 16;
+            for (let col = -1; col < 3; col++) {
+              c.fillStyle = (row + col) % 2 === 0 ? '#232630' : '#1e212a';
+              c.fillRect(col * 32 + off + 1, row * 16 + 1, 30, 14);
+              c.strokeRect(col * 32 + off, row * 16, 32, 16);
+            }
+          }
+        });
+
+        // Boggy mud & swamp earth
+        Tex.mud = makePattern(64, (c, s) => {
+          c.fillStyle = '#241b12';
+          c.fillRect(0, 0, s, s);
+          for (let i = 0; i < 40; i++) {
+            c.fillStyle = i % 2 === 0 ? 'rgba(62, 46, 28, 0.35)' : 'rgba(14, 10, 6, 0.45)';
+            c.beginPath();
+            c.ellipse((i * 19) % s, (i * 29) % s, 7, 3, 0.2, 0, Math.PI * 2);
+            c.fill();
+          }
+        });
+
+        // Jagged obsidian mountain crag
+        Tex.rock = makePattern(64, (c, s) => {
+          c.fillStyle = '#1d2027';
+          c.fillRect(0, 0, s, s);
+          c.fillStyle = '#292d37';
+          c.beginPath(); c.moveTo(0, 0); c.lineTo(36, 18); c.lineTo(14, 48); c.closePath(); c.fill();
+          c.fillStyle = '#13151b';
+          c.beginPath(); c.moveTo(36, 18); c.lineTo(64, 4); c.lineTo(54, 60); c.closePath(); c.fill();
+        });
+
+        // Storm-drenched graveyard slate
+        Tex.storm = makePattern(64, (c, s) => {
+          c.fillStyle = '#141720';
+          c.fillRect(0, 0, s, s);
+          c.strokeStyle = 'rgba(72, 84, 108, 0.22)';
+          c.lineWidth = 1.5;
+          for (let i = 0; i < s; i += 16) {
+            c.beginPath(); c.moveTo(0, i); c.lineTo(s, i + 6); c.stroke();
+          }
+        });
+      }
+
+      const BIOMES = {
+        town: {
+          id: 'town',
+          name: '维多利亚坍塌古镇',
+          skyTop: '#0b0d14',
+          skyBot: '#1d222e',
+          tex: 'cobble',
+          stroke: '#464b59',
+          weather: 'fog',
+          accent: '#c8a463'
+        },
+        mud: {
+          id: 'mud',
+          name: '泥泞断沟沼泽',
+          skyTop: '#0a0e0e',
+          skyBot: '#1c2420',
+          tex: 'mud',
+          stroke: '#4d3b26',
+          weather: 'rain',
+          accent: '#84a98c'
+        },
+        mountain: {
+          id: 'mountain',
+          name: '险峻绝壁山道',
+          skyTop: '#0b0e17',
+          skyBot: '#212736',
+          tex: 'rock',
+          stroke: '#586070',
+          weather: 'ash',
+          accent: '#94a3b8'
+        },
+        storm: {
+          id: 'storm',
+          name: '暴风雷霆墓园',
+          skyTop: '#06070c',
+          skyBot: '#161b29',
+          tex: 'storm',
+          stroke: '#4f5870',
+          weather: 'storm',
+          accent: '#f87171'
+        }
+      };
+
+      const LEVEL_DEFS = [
+        // Biome 1: Victorian Ruined Town (1-5)
+        { id: 1,  name: '坍塌高架桥', biome: 'town', len: 10500, wind: 0.0, boulders: 0, pool: ['gap', 'stairs', 'bridge', 'climb', 'descent'], desc: '残破石阶与初遇断路深渊' },
+        { id: 2,  name: '钟楼断巷',   biome: 'town', len: 11200, wind: 0.1, boulders: 0, pool: ['gap', 'stairs', 'seesaw', 'bridge', 'climb'], desc: '深渊跷跷板与起伏石桥' },
+        { id: 3,  name: '鼠疫石拱',   biome: 'town', len: 11800, wind: 0.15, boulders: 0, pool: ['gap', 'pillars', 'crumble', 'stairs', 'descent'], desc: '碎裂危石与悬空石柱群' },
+        { id: 4,  name: '雾锁水渠',   biome: 'town', len: 12400, wind: 0.2, boulders: 0, pool: ['gap', 'lift', 'bridge', 'crumble', 'seesaw'], desc: '悬崖木质升降台首秀' },
+        { id: 5,  name: '老城大裂谷', biome: 'town', len: 13000, wind: 0.25, boulders: 0, pool: ['gap', 'pillars', 'lift', 'crumble', 'stairs', 'descent'], desc: '古镇终局·全机关大考' },
+        // Biome 2: Muddy Chasm Swamp (6-10)
+        { id: 6,  name: '腐泥滑坡',   biome: 'mud', len: 11500, wind: 0.15, boulders: 0, pool: ['mud', 'gap', 'bridge', 'descent'], desc: '通向断崖的湿滑泥坡' },
+        { id: 7,  name: '朽木吊桥',   biome: 'mud', len: 12200, wind: 0.25, boulders: 0, pool: ['mud', 'bridge', 'seesaw', 'gap', 'climb'], desc: '摇晃独木桥与沼泽跷跷板' },
+        { id: 8,  name: '沉陷石墩',   biome: 'mud', len: 12800, wind: 0.3, boulders: 0, pool: ['mud', 'pillars', 'crumble', 'gap', 'bridge'], desc: '泥泞起跳连续跃过石墩' },
+        { id: 9,  name: '暗河滑轮',   biome: 'mud', len: 13400, wind: 0.35, boulders: 0, pool: ['mud', 'lift', 'seesaw', 'crumble', 'descent'], desc: '沼泽升降台与深渊急降' },
+        { id: 10, name: '黑水死渊',   biome: 'mud', len: 14000, wind: 0.4, boulders: 0, pool: ['mud', 'pillars', 'lift', 'crumble', 'seesaw', 'gap'], desc: '沼泽终局·连环泥沟断桥' },
+        // Biome 3: Sheer Mountain Cliffs (11-15)
+        { id: 11, name: '鹰嘴陡崖',   biome: 'mountain', len: 12500, wind: 0.35, boulders: 1, pool: ['climb', 'descent', 'gap', 'stairs', 'bridge'], desc: '35° 绝壁攀爬与高空滚石' },
+        { id: 12, name: '碎岩栈道',   biome: 'mountain', len: 13200, wind: 0.45, boulders: 1, pool: ['crumble', 'pillars', 'climb', 'gap', 'descent'], desc: '踩踏即碎的悬崖危岩' },
+        { id: 13, name: '千仞索桥',   biome: 'mountain', len: 13800, wind: 0.55, boulders: 1, pool: ['bridge', 'seesaw', 'lift', 'climb', 'gap'], desc: '强风索桥与绝壁升降机' },
+        { id: 14, name: '落石天梯',   biome: 'mountain', len: 14500, wind: 0.6, boulders: 1, pool: ['stairs', 'crumble', 'pillars', 'lift', 'descent'], desc: '滚石呼啸的险峻天梯' },
+        { id: 15, name: '断魂山脊',   biome: 'mountain', len: 15200, wind: 0.7, boulders: 1, pool: ['climb', 'descent', 'pillars', 'crumble', 'seesaw', 'lift'], desc: '山道终局·万丈绝壁冲刺' },
+        // Biome 4: Storm Graveyard (16-20)
+        { id: 16, name: '雷鸣荒冢',   biome: 'storm', len: 13600, wind: 0.75, boulders: 1, pool: ['gap', 'bridge', 'crumble', 'mud', 'climb'], desc: '狂风骤雨与泥泞断路' },
+        { id: 17, name: '电闪危崖',   biome: 'storm', len: 14400, wind: 0.85, boulders: 1, pool: ['pillars', 'seesaw', 'crumble', 'descent', 'gap'], desc: '强阵风吹袭下的石柱跳跃' },
+        { id: 18, name: '哀嚎吊篮',   biome: 'storm', len: 15000, wind: 0.95, boulders: 1, pool: ['lift', 'bridge', 'crumble', 'stairs', 'mud'], desc: '暴风中的高空滑轮与断桥' },
+        { id: 19, name: '末日送葬路', biome: 'storm', len: 15800, wind: 1.05, boulders: 1, pool: ['pillars', 'crumble', 'seesaw', 'lift', 'mud', 'climb'], desc: '全机关极限复合考验' },
+        { id: 20, name: '深渊圣墓',   biome: 'storm', len: 16500, wind: 1.2, boulders: 1, pool: ['gap', 'climb', 'descent', 'pillars', 'crumble', 'seesaw', 'bridge', 'lift', 'mud'], desc: '终极天险·全长 16.5km 史诗送葬' }
+      ];
+
+      // =====================================================================
+      // 4. GLOBAL GAME STATE, CAMERA & INPUT HANDLING
+      // =====================================================================
+      let terrainSpans = [], gaps = [], bridges = [], seesaws = [], crumbles = [], lifts = [];
+      let checkpoints = [], boulders = [], bloodStains = [], particles = [], weatherParts = [];
+      let p1 = null, p2 = null, coffin = null, ragdoll = null;
+
+      let curLvIdx = 0;
+      let gameState = 'menu'; // 'menu' | 'playing' | 'won' | 'lost'
+      let startX = 160, finishX = 11000, finishY = 420;
+      let minWorldY = 420, maxWorldY = 420;
+      let activeCpIdx = -1;
+
+      let levelTime = 0, spawnGrace = 0, hitStop = 0, slowMo = 0;
+      let outTimer = 0, pendingFail = null, failDelay = 0;
+      let windForce = 0, windClock = 0, lightningAlpha = 0;
+      let boulderTimer = 2.5, creakCd = 0;
+
+      const camera = { x: 200, y: 350, zoom: 0.96, baseZoom: 0.96, shake: 0 };
+
+      let savedStars = {};
+      try {
+        savedStars = JSON.parse(localStorage.getItem('fb_abyss_stars_v1') || '{}');
+      } catch (_) {}
+
+      const input = {
+        p1Left: false, p1Right: false, p1Up: false, p1Down: false, p1Jump: false,
+        p2Left: false, p2Right: false, p2Up: false, p2Down: false, p2Jump: false
+      };
+
+      const keyMap = {
+        KeyA: 'p1Left', KeyD: 'p1Right', KeyW: 'p1Up', KeyS: 'p1Down',
+        Space: 'p1Jump', KeyE: 'p1Jump',
+        ArrowLeft: 'p2Left', ArrowRight: 'p2Right', ArrowUp: 'p2Up', ArrowDown: 'p2Down',
+        Enter: 'p2Jump', ShiftRight: 'p2Jump', KeyL: 'p2Jump'
+      };
+
+      let showTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      function syncTouchUI() {
+        document.getElementById('touchControls').style.display = showTouch ? 'flex' : 'none';
+        document.getElementById('desktopHint').style.display = showTouch ? 'none' : 'flex';
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const ctrl = keyMap[e.code];
+        if (ctrl) {
+          e.preventDefault();
+          audio.init();
+          if (!input[ctrl]) {
+            if (ctrl === 'p1Jump' && p1) p1.jumpBuf = 0.14;
+            if (ctrl === 'p2Jump' && p2) p2.jumpBuf = 0.14;
+          }
+          input[ctrl] = true;
+        } else if (e.code === 'KeyR' && gameState !== 'menu') {
+          e.preventDefault();
+          audio.init();
+          if (e.shiftKey) loadLevel(curLvIdx);
+          else respawnAtCheckpoint();
+        } else if (e.code === 'KeyM') {
+          const muted = audio.toggleBgm();
+          document.getElementById('btnBgm').textContent = muted ? '🔇' : '🎵';
+        } else if (e.code === 'Escape' && gameState !== 'menu') {
+          renderLevelList();
+          document.getElementById('levelModal').classList.toggle('hidden');
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const ctrl = keyMap[e.code];
+        if (ctrl) input[ctrl] = false;
+      });
+
+      // Multi-touch pointer tracking
+      document.querySelectorAll('[data-ctrl]').forEach((btn) => {
+        const ctrl = btn.getAttribute('data-ctrl');
+        const onDown = (e) => {
+          e.preventDefault();
+          audio.init();
+          if (e.pointerId !== undefined) try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+          if (!input[ctrl]) {
+            if (ctrl === 'p1Jump' && p1) p1.jumpBuf = 0.14;
+            if (ctrl === 'p2Jump' && p2) p2.jumpBuf = 0.14;
+          }
+          input[ctrl] = true;
+          btn.classList.add('active');
+        };
+        const onUp = (e) => {
+          e.preventDefault();
+          input[ctrl] = false;
+          btn.classList.remove('active');
+        };
+        btn.addEventListener('pointerdown', onDown, { passive: false });
+        btn.addEventListener('pointerup', onUp, { passive: false });
+        btn.addEventListener('pointercancel', onUp, { passive: false });
+        btn.addEventListener('lostpointercapture', onUp, { passive: false });
+      });
+
+      // =====================================================================
+      // 5. DETERMINISTIC MULTI-SPAN CLIFF & BROKEN-ROAD GENERATOR (10.5k–16.5k)
+      // =====================================================================
+      function buildMassiveLevel(lv) {
+        terrainSpans = [];
+        gaps = [];
+        bridges = [];
+        seesaws = [];
+        crumbles = [];
+        lifts = [];
+        checkpoints = [];
+        boulders = [];
+        bloodStains = [];
+
+        const rng = makeRNG(lv.id * 9301 + 49297);
+        const baseSurf = lv.biome === 'town' ? 'cobble' : (lv.biome === 'mud' ? 'mud' : (lv.biome === 'mountain' ? 'rock' : 'storm'));
+
+        let cx = -240, cy = 420;
+        let curSpan = { pts: [{ x: cx, y: cy }], segs: [] };
+
+        const addSeg = (nx, ny, surf = baseSurf) => {
+          curSpan.segs.push({ x1: cx, y1: cy, x2: nx, y2: ny, surf });
+          curSpan.pts.push({ x: nx, y: ny });
+          cx = nx; cy = ny;
+          if (cy < minWorldY) minWorldY = cy;
+          if (cy > maxWorldY) maxWorldY = cy;
+        };
+
+        const endSpanAndGap = (gapW, dy = 0) => {
+          terrainSpans.push(curSpan);
+          const gx1 = cx, gy1 = cy;
+          cx += gapW;
+          cy = clamp(cy + dy, -520, 960);
+          gaps.push({ x1: gx1, x2: cx, y1: gy1, y2: cy });
+          curSpan = { pts: [{ x: cx, y: cy }], segs: [] };
+        };
+
+        minWorldY = 420;
+        maxWorldY = 420;
+
+        // Safe starting courtyard
+        addSeg(420, cy, baseSurf);
+
+        let nextCpX = 2350;
+        let cpCount = 0;
+        let lastType = '';
+
+        while (cx < lv.len) {
+          // Place Lantern Checkpoint every ~2,300–2,700px on a safe flat stone pad
+          if (cx >= nextCpX && cx < lv.len - 900) {
+            addSeg(cx + 280, cy, baseSurf);
+            checkpoints.push({ x: cx - 140, y: cy, lit: false, idx: ++cpCount });
+            nextCpX = cx + 2300 + rng() * 450;
+            continue;
+          }
+
+          // Pick a distinct set-piece obstacle
+          let type = lv.pool[Math.floor(rng() * lv.pool.length)];
+          if (type === lastType) type = lv.pool[(lv.pool.indexOf(type) + 1) % lv.pool.length];
+          lastType = type;
+
+          if (type === 'gap') {
+            // Broken road chasm (125–185px wide, fair for synchronized jump)
+            const gw = 125 + rng() * 60;
+            const dy = (rng() - 0.45) * 40;
+            endSpanAndGap(gw, dy);
+            addSeg(cx + 220 + rng() * 100, cy, baseSurf);
+
+          } else if (type === 'climb') {
+            // Steep cliff climb (25–38 deg)
+            const run = 320 + rng() * 200;
+            const rise = -(140 + rng() * 140);
+            if (cy + rise < -480) {
+              addSeg(cx + run, cy + 160, baseSurf);
+            } else {
+              addSeg(cx + run, cy + rise, baseSurf);
+            }
+            addSeg(cx + 160, cy, baseSurf);
+
+          } else if (type === 'descent') {
+            // Dramatic cliff descent (25–38 deg)
+            const run = 320 + rng() * 200;
+            const drop = 140 + rng() * 145;
+            if (cy + drop > 880) {
+              addSeg(cx + run, cy - 150, baseSurf);
+            } else {
+              addSeg(cx + run, cy + drop, baseSurf);
+            }
+            addSeg(cx + 180, cy, baseSurf);
+
+          } else if (type === 'stairs') {
+            // Broken stone staircases (up or down)
+            const steps = 4 + Math.floor(rng() * 4);
+            const dir = cy < -200 ? 1 : (cy > 650 ? -1 : (rng() < 0.5 ? -1 : 1));
+            const sw = 56, sh = dir * 24;
+            for (let i = 0; i < steps; i++) {
+              addSeg(cx + sw * 0.35, cy + sh, baseSurf);
+              addSeg(cx + sw * 0.65, cy, baseSurf);
+            }
+            addSeg(cx + 160, cy, baseSurf);
+
+          } else if (type === 'pillars') {
+            // 2 to 3 narrow stepping-stone cliff pillars over a bottomless abyss
+            const count = 2 + Math.floor(rng() * 2);
+            for (let i = 0; i < count; i++) {
+              endSpanAndGap(115 + rng() * 45, (rng() - 0.5) * 35);
+              addSeg(cx + 175 + rng() * 70, cy, baseSurf);
+            }
+            endSpanAndGap(120 + rng() * 40, 0);
+            addSeg(cx + 220, cy, baseSurf);
+
+          } else if (type === 'crumble') {
+            // Crumbling stone ledges spanning an abyss (collapse 1.3s after stepping on)
+            const count = 1 + Math.floor(rng() * 2);
+            const startY = cy;
+            const totalW = count * 175 + (count - 1) * 40 + 40;
+            const gx1 = cx;
+            endSpanAndGap(totalW, 0);
+            for (let i = 0; i < count; i++) {
+              const lx1 = gx1 + 20 + i * 215;
+              crumbles.push({
+                x1: lx1, x2: lx1 + 175, y: startY,
+                baseY: startY, state: 'idle', timer: 0, dy: 0, vy: 0
+              });
+            }
+            addSeg(cx + 220, cy, baseSurf);
+
+          } else if (type === 'seesaw') {
+            // Balanced wooden seesaw pivoted over a chasm
+            const spanW = 290;
+            const gx1 = cx, gy1 = cy;
+            endSpanAndGap(spanW, 0);
+            seesaws.push({
+              cx: gx1 + spanW / 2, cy: gy1 + 4,
+              halfLen: spanW / 2 + 8, angle: 0, angVel: 0
+            });
+            addSeg(cx + 220, cy, baseSurf);
+
+          } else if (type === 'bridge') {
+            // Swaying rope/plank suspension bridge over a wide ravine
+            const spanW = 320 + rng() * 140;
+            const gx1 = cx, gy1 = cy;
+            const dy = (rng() - 0.5) * 40;
+            endSpanAndGap(spanW, dy);
+            bridges.push({ x1: gx1 - 6, y1: gy1, x2: cx + 6, y2: cy, sag: 0, sagVel: 0 });
+            addSeg(cx + 220, cy, baseSurf);
+
+          } else if (type === 'lift') {
+            // Counterweight wooden pulley lift crossing a sheer vertical cliff
+            const dir = cy > 200 ? -1 : 1;
+            const deltaY = dir * (130 + rng() * 70);
+            const gx1 = cx, gy1 = cy;
+            const gapW = 250;
+            endSpanAndGap(gapW, deltaY);
+            const midY = (gy1 + cy) / 2;
+            const amp = Math.abs(deltaY) / 2 + 12;
+            lifts.push({
+              x1: gx1 + 24, x2: cx - 24,
+              baseY: midY, amp,
+              phase: rng() * Math.PI * 2,
+              speed: 1.15,
+              y: midY, prevY: midY
+            });
+            addSeg(cx + 240, cy, baseSurf);
+
+          } else if (type === 'mud') {
+            // Slippery downhill mud chute ending right before a broken road gap
+            const run = 340 + rng() * 140;
+            const drop = 55 + rng() * 55;
+            addSeg(cx + run, cy + drop, 'mud');
+            addSeg(cx + 90, cy, 'mud');
+            endSpanAndGap(125 + rng() * 45, 10);
+            addSeg(cx + 240, cy, baseSurf);
+          }
+        }
+
+        // Final Mausoleum Sanctuary
+        addSeg(cx + 260, cy, baseSurf);
+        finishX = cx + 120;
+        finishY = cy;
+        addSeg(cx + 520, cy, baseSurf);
+        terrainSpans.push(curSpan);
+      }
+
+      // =====================================================================
+      // 6. MULTI-SPAN + DYNAMIC PLATFORM GROUND SAMPLER
+      // =====================================================================
+      function sampleGround(x, refY) {
+        let best = null;
+        const consider = (y, angle, surf, extra) => {
+          // Only consider surfaces that are not wildly above the actor (prevents teleporting up cliffs)
+          if (refY !== undefined && y < refY - 58) return;
+          if (!best || y < best.y) {
+            best = { y, angle, surf, ...extra };
+          }
+        };
+
+        // 1. Static solid terrain spans
+        for (let s = 0; s < terrainSpans.length; s++) {
+          const segs = terrainSpans[s].segs;
+          if (segs.length === 0) continue;
+          if (x < segs[0].x1 || x > segs[segs.length - 1].x2) continue;
+          for (let i = 0; i < segs.length; i++) {
+            const seg = segs[i];
+            if (x >= seg.x1 && x <= seg.x2) {
+              const t = (seg.x2 === seg.x1) ? 0 : (x - seg.x1) / (seg.x2 - seg.x1);
+              const y = lerp(seg.y1, seg.y2, t);
+              const ang = Math.atan2(seg.y2 - seg.y1, seg.x2 - seg.x1);
+              consider(y, ang, seg.surf, {});
+              break;
+            }
+          }
+        }
+
+        // 2. Swaying Bridges
+        for (let i = 0; i < bridges.length; i++) {
+          const b = bridges[i];
+          if (x >= b.x1 && x <= b.x2) {
+            const t = (x - b.x1) / (b.x2 - b.x1);
+            const sagCurve = Math.sin(t * Math.PI) * b.sag;
+            const y = lerp(b.y1, b.y2, t) + sagCurve;
+            const dy = (b.y2 - b.y1) / (b.x2 - b.x1) + Math.cos(t * Math.PI) * Math.PI * b.sag / (b.x2 - b.x1);
+            consider(y, Math.atan(dy), 'wood', { bridge: b });
+          }
+        }
+
+        // 3. Balanced Seesaws
+        for (let i = 0; i < seesaws.length; i++) {
+          const sw = seesaws[i];
+          const dx = x - sw.cx;
+          if (Math.abs(dx) <= sw.halfLen) {
+            const y = sw.cy + Math.tan(sw.angle) * dx;
+            consider(y, sw.angle, 'wood', { seesaw: sw });
+          }
+        }
+
+        // 4. Crumbling Stone Ledges
+        for (let i = 0; i < crumbles.length; i++) {
+          const cr = crumbles[i];
+          if (cr.state !== 'fallen' && x >= cr.x1 && x <= cr.x2) {
+            consider(cr.y, 0, 'rock', { crumble: cr });
+          }
+        }
+
+        // 5. Counterweight Wooden Lifts
+        for (let i = 0; i < lifts.length; i++) {
+          const lf = lifts[i];
+          if (x >= lf.x1 && x <= lf.x2) {
+            consider(lf.y, 0, 'wood', { lift: lf });
+          }
+        }
+
+        return best; // null means TRUE BOTTOMLESS ABYSS!
+      }
+
+      // =====================================================================
+      // 7. ACTORS: 7.5-HEAD MORTICIANS, 2.5D COFFIN, 11-NODE VERLET CORPSE
+      // =====================================================================
+      function createBearer(x, y, isFront) {
+        return {
+          x, y, vx: 0, vy: 0, isFront,
+          grounded: true,
+          coyote: 0.15,
+          jumpBuf: 0,
+          airLock: 0,
+          armOffset: 0, // -42..+42
+          facing: 1,
+          stride: 0,
+          crouch: 0,
+          coatSway: 0,
+          slopeAngle: 0,
+          stepDist: 0,
+          surf: 'cobble'
+        };
+      }
+
+      function createCoffin(x, y) {
+        return {
+          x, y, vx: 0, vy: 0, angle: 0, angVel: 0,
+          L: 166,
+          innerHalfW: 72,
+          floorY: 8,
+          rimY: -24
+        };
+      }
+
+      function createRagdoll(cx, cy) {
+        const mk = (x, y, r, m, name) => ({ x, y, ox: x, oy: y, r, m, name, severed: false });
+        const nodes = [
+          mk(cx - 50, cy - 3, 10.5, 1.4, 'head'),     // 0
+          mk(cx - 24, cy - 2, 10.5, 2.2, 'chest'),    // 1
+          mk(cx + 8,  cy - 1, 10.5, 2.2, 'pelvis'),   // 2
+          mk(cx - 12, cy - 7, 5.5,  0.7, 'lElbow'),   // 3
+          mk(cx + 6,  cy - 8, 4.5,  0.5, 'lHand'),    // 4
+          mk(cx - 12, cy + 2, 5.5,  0.7, 'rElbow'),   // 5
+          mk(cx + 6,  cy + 2, 4.5,  0.5, 'rHand'),    // 6
+          mk(cx + 34, cy - 4, 6.5,  0.9, 'lKnee'),    // 7
+          mk(cx + 58, cy - 4, 5.5,  0.7, 'lFoot'),    // 8
+          mk(cx + 34, cy + 2, 6.5,  0.9, 'rKnee'),    // 9
+          mk(cx + 58, cy + 2, 5.5,  0.7, 'rFoot')     // 10
+        ];
+
+        const mkJoint = (a, b, labelCN) => ({
+          a, b,
+          len: hypot(nodes[b].x - nodes[a].x, nodes[b].y - nodes[a].y),
+          labelCN,
+          broken: false
+        });
+
+        const joints = [
+          mkJoint(0, 1, '身首异处！'),
+          mkJoint(1, 2, '腰斩断裂！'),
+          mkJoint(1, 3, '左臂扯断！'),
+          mkJoint(3, 4, '左前臂断裂！'),
+          mkJoint(1, 5, '右臂扯断！'),
+          mkJoint(5, 6, '右前臂断裂！'),
+          mkJoint(2, 7, '左腿断裂！'),
+          mkJoint(7, 8, '左小腿断裂！'),
+          mkJoint(2, 9, '右腿断裂！'),
+          mkJoint(9, 10, '右小腿断裂！')
+        ];
+
+        return { nodes, joints, brokenCount: 0, outside: false };
+      }
+
+      function spawnParticles(x, y, count, type) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = type === 'blood' ? (55 + Math.random() * 240)
+                    : type === 'bone'  ? (70 + Math.random() * 210)
+                    : (30 + Math.random() * 110);
+          particles.push({
+            x: x + (Math.random() - 0.5) * 8,
+            y: y + (Math.random() - 0.5) * 8,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - (type === 'dust' ? 65 : 90),
+            r: type === 'bone' ? (2.2 + Math.random() * 2.4) : (type === 'blood' ? (2 + Math.random() * 3.2) : (2.5 + Math.random() * 3.5)),
+            type,
+            life: 1,
+            decay: type === 'dust' ? (1.4 + Math.random() * 0.8) : (0.55 + Math.random() * 0.45)
+          });
+        }
+      }
+
+      function showToast(msg, isCheckpoint = false) {
+        const box = document.getElementById('toastBox');
+        const el = document.createElement('div');
+        el.className = (isCheckpoint ? 'cp-toast' : 'gore-toast') + ' serif';
+        el.textContent = isCheckpoint ? `🏮 ${msg}` : `☠ ${msg}`;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 2100);
+      }
+
+      function snapJoint(j, impactX, impactY) {
+        if (j.broken || spawnGrace > 0) return;
+        j.broken = true;
+        ragdoll.brokenCount++;
+        ragdoll.nodes[j.a].severed = true;
+        ragdoll.nodes[j.b].severed = true;
+
+        audio.playBoneSnap();
+        if (ragdoll.brokenCount === 1) audio.playHorrorSting();
+        hitStop = 0.065;
+        slowMo = 0.45;
+        camera.shake = Math.min(24, camera.shake + 14);
+
+        const px = impactX !== undefined ? impactX : ragdoll.nodes[j.b].x;
+        const py = impactY !== undefined ? impactY : ragdoll.nodes[j.b].y;
+        spawnParticles(px, py, 28, 'blood');
+        spawnParticles(px, py, 7, 'bone');
+
+        const g = sampleGround(px, py);
+        if (g) {
+          bloodStains.push({ x: px + (Math.random() - 0.5) * 14, y: g.y, r: 8 + Math.random() * 10 });
+          if (bloodStains.length > 60) bloodStains.shift();
+        }
+
+        showToast(ragdoll.brokenCount >= 3 ? '遗体四分五裂！' : j.labelCN, false);
+
+        if (ragdoll.brokenCount >= 1) {
+          scheduleFail(
+            ragdoll.brokenCount >= 3 ? '遗体四分五裂！' : '遗体残缺不全！',
+            '剧烈的撞击与拉扯让逝者散落一地……'
+          );
+        }
+      }
+
+      function scheduleFail(title, sub) {
+        if (pendingFail || gameState !== 'playing') return;
+        pendingFail = { title, sub };
+        slowMo = 1.3;
+        failDelay = 1.9;
+      }
+
+      // =====================================================================
+      // 8. LOAD LEVEL & CHECKPOINT RESPAWN
+      // =====================================================================
+      function spawnActorsAt(sx, sy) {
+        p1 = createBearer(sx - 82, sy, false);
+        p2 = createBearer(sx + 82, sy, true);
+        coffin = createCoffin(sx, sy - 62);
+        ragdoll = createRagdoll(sx, coffin.y - 2);
+
+        // Reset crumbling ledges & seesaws cleanly
+        for (const cr of crumbles) {
+          cr.state = 'idle'; cr.timer = 0; cr.dy = 0; cr.vy = 0; cr.y = cr.baseY;
+        }
+        for (const sw of seesaws) { sw.angle = 0; sw.angVel = 0; }
+        for (const br of bridges) { br.sag = 0; br.sagVel = 0; }
+        boulders = [];
+
+        spawnGrace = 1.2;
+        hitStop = 0;
+        slowMo = 0;
+        outTimer = 0;
+        pendingFail = null;
+        failDelay = 0;
+        camera.x = sx + 40;
+        camera.y = sy - 70;
+        camera.shake = 0;
+        gameState = 'playing';
+        document.getElementById('resultModal').classList.add('hidden');
+      }
+
+      function respawnAtCheckpoint() {
+        if (activeCpIdx >= 0 && checkpoints[activeCpIdx]) {
+          const cp = checkpoints[activeCpIdx];
+          spawnActorsAt(cp.x, cp.y);
+          showToast(`已于第 ${cp.idx} 座引魂灯重整旗鼓`, true);
+        } else {
+          const g = sampleGround(startX, 420);
+          spawnActorsAt(startX, g ? g.y : 420);
+        }
+      }
+
+      function loadLevel(idx) {
+        curLvIdx = clamp(idx, 0, LEVEL_DEFS.length - 1);
+        const lv = LEVEL_DEFS[curLvIdx];
+        const biome = BIOMES[lv.biome];
+
+        buildMassiveLevel(lv);
+
+        startX = 160;
+        activeCpIdx = -1;
+        levelTime = 0;
+        windForce = 0;
+        windClock = 0;
+        lightningAlpha = 0;
+        boulderTimer = 2.5;
+        particles = [];
+
+        const g = sampleGround(startX, 420);
+        spawnActorsAt(startX, g ? g.y : 420);
+        initWeather(biome.weather);
+
+        document.getElementById('hudLvNum').textContent = `第${lv.id}关`;
+        document.getElementById('hudLvName').textContent = lv.name;
+        document.getElementById('hudBiome').textContent = biome.name;
+        document.getElementById('startModal').classList.add('hidden');
+        document.getElementById('levelModal').classList.add('hidden');
+      }
+
+      function initWeather(type) {
+        weatherParts = [];
+        const n = type === 'storm' ? 95 : (type === 'rain' ? 68 : (type === 'ash' ? 42 : 22));
+        for (let i = 0; i < n; i++) {
+          weatherParts.push({
+            x: Math.random() * 1400, y: Math.random() * 800,
+            vx: type === 'storm' ? -240 - Math.random() * 140 : (type === 'rain' ? -80 : -20 + Math.random() * 40),
+            vy: type === 'storm' ? 520 + Math.random() * 200 : (type === 'rain' ? 360 + Math.random() * 140 : 28 + Math.random() * 40),
+            sz: type === 'fog' ? 45 + Math.random() * 60 : (type === 'ash' ? 1.8 + Math.random() * 2 : 1.3)
+          });
+        }
+      }
+
+      // =====================================================================
+      // 9. FIXED-TIMESTEP 60Hz PHYSICS UPDATE
+      // =====================================================================
+      const GRAV = 1280;
+
+      function stepPhysics(dt) {
+        if (gameState !== 'playing') return;
+
+        if (hitStop > 0) {
+          hitStop -= dt;
+          return;
+        }
+
+        const timeScale = slowMo > 0 ? 0.28 : 1.0;
+        if (slowMo > 0) slowMo = Math.max(0, slowMo - dt);
+        const sdt = dt * timeScale;
+
+        if (pendingFail) {
+          failDelay -= dt;
+          camera.x = lerp(camera.x, ragdoll.nodes[0].x, 0.08);
+          camera.y = lerp(camera.y, ragdoll.nodes[0].y, 0.08);
+          if (failDelay <= 0) {
+            const f = pendingFail;
+            pendingFail = null;
+            showFailModal(f.title, f.sub);
+            return;
+          }
+        }
+
+        const lv = LEVEL_DEFS[curLvIdx];
+        levelTime += sdt;
+        if (spawnGrace > 0) spawnGrace = Math.max(0, spawnGrace - dt);
+
+        // 1. Telegraphed Gale Wind Gusts
+        const alertEl = document.getElementById('alertBanner');
+        if (lv.wind > 0) {
+          windClock += sdt;
+          const wave = Math.sin(windClock * 0.85) * Math.sin(windClock * 0.37);
+          windForce = wave > 0.22 ? -lv.wind * (wave - 0.22) * 1.45 : 0;
+          alertEl.style.display = Math.abs(windForce) > 0.14 ? 'block' : 'none';
+          if (lv.biome === 'storm' && Math.random() < 0.004) {
+            lightningAlpha = 0.72;
+            audio.playThunder();
+          }
+        } else {
+          windForce = 0;
+          alertEl.style.display = 'none';
+        }
+        if (lightningAlpha > 0) lightningAlpha = Math.max(0, lightningAlpha - dt * 2.5);
+
+        // 2. Dynamic Obstacles (Lifts, Crumbling Ledges, Bridges, Seesaws)
+        for (const lf of lifts) {
+          lf.prevY = lf.y;
+          lf.phase += lf.speed * sdt;
+          lf.y = lf.baseY + Math.sin(lf.phase) * lf.amp;
+        }
+        for (const cr of crumbles) {
+          if (cr.state === 'shaking') {
+            const prevTick = Math.floor(cr.timer * 5);
+            cr.timer += sdt;
+            if (Math.floor(cr.timer * 5) > prevTick) audio.playCrumbleTick(cr.timer / 1.3);
+            if (Math.random() < 0.4) spawnParticles((cr.x1 + cr.x2) / 2 + (Math.random() - 0.5) * 140, cr.y + 8, 1, 'dust');
+            if (cr.timer >= 1.3) {
+              cr.state = 'fallen';
+              audio.playCrumbleCollapse();
+              spawnParticles((cr.x1 + cr.x2) / 2, cr.y, 16, 'dust');
+            }
+          } else if (cr.state === 'fallen') {
+            cr.vy += GRAV * sdt;
+            cr.dy += cr.vy * sdt;
+            cr.y = cr.baseY + cr.dy;
+          }
+        }
+        for (const br of bridges) {
+          br.sagVel += (-br.sag * 42 - br.sagVel * 5.8) * sdt;
+          br.sag = clamp(br.sag + br.sagVel * sdt, -5, 28);
+        }
+        for (const sw of seesaws) {
+          sw.angVel += (-sw.angle * 3.8 - sw.angVel * 2.1) * sdt;
+          sw.angle = clamp(sw.angle + sw.angVel * sdt, -0.46, 0.46);
+        }
+
+        // 3. Rolling Boulders (Mountain / Storm)
+        if (lv.boulders > 0) {
+          boulderTimer -= sdt;
+          if (boulderTimer <= 0 && boulders.length < 3) {
+            boulderTimer = 3.4 + Math.random() * 2.4;
+            const bx = coffin.x + 560;
+            const g = sampleGround(bx, coffin.y - 120);
+            if (g) {
+              boulders.push({ x: bx, y: g.y - 26, vx: -135 - Math.random() * 75, vy: 0, r: 17 + Math.random() * 7, angle: 0 });
+            }
+          }
+        }
+        for (let i = boulders.length - 1; i >= 0; i--) {
+          const b = boulders[i];
+          b.vy += GRAV * sdt;
+          b.x += b.vx * sdt;
+          b.y += b.vy * sdt;
+          const g = sampleGround(b.x, b.y);
+          if (g && b.y + b.r > g.y) {
+            b.y = g.y - b.r;
+            b.vy = -b.vy * 0.22;
+            b.vx += Math.sin(g.angle) * 440 * sdt;
+            b.vx = clamp(b.vx, -330, 220);
+          }
+          b.angle += (b.vx / b.r) * sdt;
+          if (b.x < coffin.x - 650 || b.y > maxWorldY + 600) boulders.splice(i, 1);
+        }
+
+        // 4. Pallbearers Movement, 42° Slope Climbing & Crisp Jumping
+        const updateBearer = (b, left, right, up, down) => {
+          const armSpd = 128 * sdt;
+          if (up) b.armOffset = Math.min(42, b.armOffset + armSpd);
+          if (down) b.armOffset = Math.max(-42, b.armOffset - armSpd);
+
+          if (b.coyote > 0) b.coyote = Math.max(0, b.coyote - dt);
+          if (b.jumpBuf > 0) b.jumpBuf = Math.max(0, b.jumpBuf - dt);
+          if (b.airLock > 0) b.airLock = Math.max(0, b.airLock - dt);
+          b.crouch = lerp(b.crouch, 0, Math.min(1, sdt * 10));
+
+          const dir = (right ? 1 : 0) - (left ? 1 : 0);
+          const gCur = sampleGround(b.x, b.y);
+          b.surf = gCur ? gCur.surf : 'cobble';
+          const onMud = b.surf === 'mud';
+          const maxSpd = onMud ? 185 : 230;
+
+          if (b.grounded && b.airLock <= 0) {
+            if (dir !== 0) {
+              b.facing = dir;
+              const ang = gCur ? gCur.angle : 0;
+              const slopeFactor = clamp(1 - Math.sin(ang) * dir * 0.24, 0.72, 1.16);
+              const targetVx = dir * maxSpd * slopeFactor;
+              b.vx = lerp(b.vx, targetVx, Math.min(1, sdt * (onMud ? 3.8 : 14)));
+            } else {
+              // On slippery mud slopes, slide downhill!
+              if (onMud && gCur && Math.abs(gCur.angle) > 0.08) {
+                b.vx += Math.sin(gCur.angle) * 260 * sdt;
+              } else {
+                b.vx *= Math.pow(onMud ? 0.35 : 0.002, sdt);
+              }
+            }
+          } else {
+            if (dir !== 0) {
+              b.facing = dir;
+              b.vx = lerp(b.vx, dir * maxSpd * 0.92, Math.min(1, sdt * 5.2));
+            }
+            b.vx += windForce * 145 * sdt;
+          }
+
+          // Crisp Dual Jump (150ms coyote + 140ms buffer + 220ms airLock)
+          if (b.jumpBuf > 0 && b.coyote > 0) {
+            b.vy = onMud ? -495 : -545;
+            b.grounded = false;
+            b.coyote = 0;
+            b.jumpBuf = 0;
+            b.airLock = 0.22;
+            b.crouch = -0.35;
+            spawnParticles(b.x, b.y, 10, 'dust');
+            audio.playJump();
+          }
+
+          b.vy += GRAV * sdt;
+          b.x = clamp(b.x + b.vx * sdt, -180, finishX + 420);
+          b.y += b.vy * sdt;
+
+          const gNow = sampleGround(b.x, b.y);
+          const snapDist = b.grounded ? 22 : 8;
+          if (gNow && b.airLock <= 0 && b.y >= gNow.y - snapDist && b.vy >= -45 && b.y <= gNow.y + 44) {
+            if (!b.grounded && b.vy > 180) {
+              b.crouch = 0.55;
+              spawnParticles(b.x, gNow.y, 8, 'dust');
+              audio.playLand();
+            }
+            b.y = gNow.y;
+            b.vy = 0;
+            b.grounded = true;
+            b.coyote = 0.15;
+            b.slopeAngle = gNow.angle;
+
+            if (gNow.bridge) gNow.bridge.sagVel += 42 * sdt;
+            if (gNow.seesaw) gNow.seesaw.angVel += ((b.x - gNow.seesaw.cx) / gNow.seesaw.halfLen) * 2.4 * sdt;
+            if (gNow.crumble && gNow.crumble.state === 'idle') {
+              gNow.crumble.state = 'shaking';
+              audio.playCrumbleTick(0);
+            }
+            if (gNow.lift) {
+              b.y = gNow.lift.y;
+            }
+          } else {
+            b.grounded = false;
+          }
+
+          if (b.grounded && Math.abs(b.vx) > 20) {
+            b.stride += b.vx * sdt * 0.065;
+            b.stepDist += Math.abs(b.vx) * sdt;
+            if (b.stepDist > 54) {
+              b.stepDist = 0;
+              audio.playStep(b.surf);
+            }
+          }
+          b.coatSway = lerp(b.coatSway, clamp(-b.vx * 0.04 + windForce * 14, -15, 15), Math.min(1, sdt * 8));
+        };
+
+        updateBearer(p1, input.p1Left, input.p1Right, input.p1Up, input.p1Down);
+        updateBearer(p2, input.p2Left, input.p2Right, input.p2Up, input.p2Down);
+
+        // Elastic carrying tether between P1 & P2
+        const dxB = p2.x - p1.x;
+        if (dxB < 105) {
+          const push = (105 - dxB) * 6 * sdt;
+          p1.vx -= push; p2.vx += push;
+        } else if (dxB > 228) {
+          const pull = (dxB - 228) * 8.5 * sdt;
+          p1.vx += pull; p2.vx -= pull;
+        }
+
+        // 5. Open-Top Wooden Coffin Rigid Body
+        const hand1 = { x: p1.x + 12, y: p1.y - 58 - p1.armOffset + p1.crouch * 12 };
+        const hand2 = { x: p2.x - 12, y: p2.y - 58 - p2.armOffset + p2.crouch * 12 };
+
+        const cosC = Math.cos(coffin.angle), sinC = Math.sin(coffin.angle);
+        const halfL = coffin.L / 2;
+        const h1x = coffin.x - halfL * cosC, h1y = coffin.y - halfL * sinC;
+        const h2x = coffin.x + halfL * cosC, h2y = coffin.y + halfL * sinC;
+
+        const kSpring = 46, cDamp = 7.2;
+        const f1x = (hand1.x - h1x) * kSpring - (coffin.vx - coffin.angVel * (-halfL * sinC)) * cDamp;
+        const f1y = (hand1.y - h1y) * kSpring - (coffin.vy + coffin.angVel * (-halfL * cosC)) * cDamp;
+        const f2x = (hand2.x - h2x) * kSpring - (coffin.vx - coffin.angVel * (halfL * sinC)) * cDamp;
+        const f2y = (hand2.y - h2y) * kSpring - (coffin.vy + coffin.angVel * (halfL * cosC)) * cDamp;
+
+        coffin.vx += (f1x + f2x + windForce * 175) * sdt;
+        coffin.vy += (f1y + f2y + GRAV * 0.55) * sdt;
+
+        const r1x = h1x - coffin.x, r1y = h1y - coffin.y;
+        const r2x = h2x - coffin.x, r2y = h2y - coffin.y;
+        const torque = (r1x * f1y - r1y * f1x) + (r2x * f2y - r2y * f2x);
+        coffin.angVel += (torque / 3200 - coffin.angVel * 5.2) * sdt;
+
+        coffin.vx = clamp(coffin.vx, -720, 720);
+        coffin.vy = clamp(coffin.vy, -720, 720);
+        coffin.angVel = clamp(coffin.angVel, -8, 8);
+
+        coffin.x += coffin.vx * sdt;
+        coffin.y += coffin.vy * sdt;
+        coffin.angle += coffin.angVel * sdt;
+
+        const cPts = [-halfL + 6, 0, halfL - 6];
+        for (const lx of cPts) {
+          const wx = coffin.x + lx * cosC - 14 * sinC;
+          const wy = coffin.y + lx * sinC + 14 * cosC;
+          const g = sampleGround(wx, wy);
+          if (g && wy > g.y) {
+            const pen = wy - g.y;
+            coffin.y -= pen * 0.65;
+            if (coffin.vy > 0) coffin.vy *= -0.18;
+            coffin.angVel -= (lx / halfL) * pen * 0.04;
+          }
+        }
+
+        // 6. Verlet 11-Node Corpse Ragdoll & Dismemberment
+        const nodes = ragdoll.nodes;
+        const joints = ragdoll.joints;
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          const vx = clamp((n.x - n.ox) * 0.988, -34, 34);
+          const vy = clamp((n.y - n.oy) * 0.988, -34, 34);
+          n.ox = n.x;
+          n.oy = n.y;
+          n.x += vx + windForce * 40 * sdt * sdt;
+          n.y += vy + GRAV * sdt * sdt;
+        }
+
+        const chainVuln = ragdoll.brokenCount >= 1 || ragdoll.outside ? 0.72 : 1.0;
+        for (let iter = 0; iter < 6; iter++) {
+          for (let i = 0; i < joints.length; i++) {
+            const j = joints[i];
+            if (j.broken) continue;
+            const a = nodes[j.a], b = nodes[j.b];
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const d = hypot(dx, dy) || 0.0001;
+
+            if (iter === 0 && spawnGrace <= 0 && d > j.len * (1.55 * chainVuln)) {
+              snapJoint(j, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
+              continue;
+            }
+
+            const diff = (d - j.len) / d;
+            const wSum = a.m + b.m;
+            const wa = b.m / wSum, wb = a.m / wSum;
+            a.x += dx * diff * wa;
+            a.y += dy * diff * wa;
+            b.x -= dx * diff * wb;
+            b.y -= dy * diff * wb;
+          }
+        }
+
+        const cc = Math.cos(-coffin.angle), cs = Math.sin(-coffin.angle);
+        const cf = Math.cos(coffin.angle), sf = Math.sin(coffin.angle);
+        let insideCount = 0;
+
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          const rx = n.x - coffin.x, ry = n.y - coffin.y;
+          let lx = rx * cc - ry * cs;
+          let ly = rx * cs + ry * cc;
+
+          const inHoriz = Math.abs(lx) < coffin.innerHalfW + 4;
+          const belowRim = ly > coffin.rimY && ly < coffin.floorY + 22;
+
+          if (inHoriz && belowRim) {
+            insideCount++;
+            let hitCoffin = false;
+            if (ly + n.r > coffin.floorY) { ly = coffin.floorY - n.r; hitCoffin = true; }
+            if (ly > coffin.rimY + 4) {
+              if (lx - n.r < -coffin.innerHalfW) { lx = -coffin.innerHalfW + n.r; hitCoffin = true; }
+              if (lx + n.r > coffin.innerHalfW)  { lx = coffin.innerHalfW - n.r;  hitCoffin = true; }
+            }
+            if (hitCoffin) {
+              n.x = coffin.x + lx * cf - ly * sf;
+              n.y = coffin.y + lx * sf + ly * cf;
+              const cvx = coffin.vx * sdt, cvy = coffin.vy * sdt;
+              n.ox = lerp(n.ox, n.x - cvx, 0.35);
+              n.oy = lerp(n.oy, n.y - cvy, 0.2);
+            }
+          }
+
+          // Ground / Cliff impact dismemberment
+          const g = sampleGround(n.x, n.y);
+          if (g && n.y + n.r > g.y) {
+            const impSpeed = hypot(n.x - n.ox, n.y - n.oy) / Math.max(0.004, sdt);
+            n.y = g.y - n.r;
+            n.ox = lerp(n.ox, n.x, 0.25);
+
+            if (spawnGrace <= 0) {
+              if (impSpeed > 150) audio.playThud(clamp(impSpeed / 400, 0.2, 1));
+              const snapThresh = (ragdoll.brokenCount >= 1 ? 165 : 225);
+              if ((!inHoriz && impSpeed > snapThresh) || impSpeed > 340) {
+                for (let k = 0; k < joints.length; k++) {
+                  const j = joints[k];
+                  if (!j.broken && (j.a === i || j.b === i)) {
+                    snapJoint(j, n.x, n.y);
+                    break;
+                  }
+                }
+              }
+            }
+          }
+
+          // Boulder impact
+          for (const b of boulders) {
+            const dx = n.x - b.x, dy = n.y - b.y;
+            const d = hypot(dx, dy);
+            if (d < n.r + b.r && d > 0.01) {
+              const push = (n.r + b.r - d) / d;
+              n.x += dx * push; n.y += dy * push;
+              if (spawnGrace <= 0) {
+                for (let k = 0; k < joints.length; k++) {
+                  const j = joints[k];
+                  if (!j.broken && (j.a === i || j.b === i)) {
+                    snapJoint(j, n.x, n.y);
+                    break;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        ragdoll.outside = insideCount < 4;
+
+        // 7. Lantern Checkpoints Ignition
+        if (!pendingFail && ragdoll.brokenCount === 0 && !ragdoll.outside) {
+          for (let i = 0; i < checkpoints.length; i++) {
+            const cp = checkpoints[i];
+            if (!cp.lit && coffin.x >= cp.x) {
+              cp.lit = true;
+              activeCpIdx = i;
+              audio.playCheckpointBell();
+              showToast(`引魂灯存档点 ${cp.idx}/${checkpoints.length} 已点亮`, true);
+            }
+          }
+        }
+
+        // 8. Particle Physics & Decay
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.vy += (pt.type === 'dust' ? GRAV * 0.25 : GRAV * 0.85) * sdt;
+          pt.x += pt.vx * sdt;
+          pt.y += pt.vy * sdt;
+          pt.life -= pt.decay * sdt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        // 9. Real-Time Audio Tension & Creaks
+        const tiltDeg = Math.abs(coffin.angle * 180 / Math.PI);
+        let nearAbyss = false;
+        for (let i = 0; i < gaps.length; i++) {
+          if (Math.abs(coffin.x - (gaps[i].x1 + gaps[i].x2) * 0.5) < 260) { nearAbyss = true; break; }
+        }
+        let boulderProx = 0;
+        for (let i = 0; i < boulders.length; i++) {
+          const d = Math.abs(boulders[i].x - coffin.x);
+          if (d < 520) boulderProx = Math.max(boulderProx, 1 - d / 520);
+        }
+        const onHazard = crumbles.some((c) => c.state === 'shaking') || seesaws.some((s) => Math.abs(s.angle) > 0.14);
+        const targetTension = clamp(
+          0.08 +
+          Math.max(0, (tiltDeg - 10) / 28) * 0.65 +
+          (ragdoll.outside ? 0.55 : 0) +
+          (nearAbyss ? 0.22 : 0) +
+          (onHazard ? 0.25 : 0) +
+          boulderProx * 0.35 +
+          Math.abs(windForce) * 0.28,
+          0.08, 1.0
+        );
+        audio.update(dt, {
+          tension: targetTension,
+          biomeId: lv.biome,
+          wind: windForce,
+          nearAbyss,
+          boulderProx,
+          active: true
+        });
+        creakCd -= dt;
+        if (tiltDeg > 16 && creakCd <= 0) {
+          audio.playCreak();
+          creakCd = 0.75 + Math.random() * 0.45;
+        }
+
+        // 10. Win / Lose Checks (including True Abyss Falls)
+        const abyssY = maxWorldY + 340;
+        if (!pendingFail && spawnGrace <= 0) {
+          if (ragdoll.outside) outTimer += sdt;
+          else outTimer = Math.max(0, outTimer - sdt * 2);
+
+          if (p1.y > abyssY || p2.y > abyssY || coffin.y > abyssY) {
+            audio.playAbyssFall();
+            scheduleFail('坠入悬崖深渊！', '连人带棺跌入了万丈深渊……');
+          } else if (tiltDeg > 120) {
+            audio.playHorrorSting();
+            scheduleFail('棺材彻底翻覆！', '遗体被狠狠甩出了无盖木棺……');
+          } else if (outTimer > 2.5) {
+            audio.playHorrorSting();
+            scheduleFail('遗体坠落棺外！', '逝者滚落悬崖，未能安稳护送……');
+          } else if (coffin.x >= finishX) {
+            triggerWin();
+            return;
+          }
+        }
+
+        // 11. Smart Camera (Look-ahead + Vertical Cliff Tracking + Chasm Zoom-Out)
+        if (!pendingFail) {
+          let nearChasm = false;
+          for (let i = 0; i < gaps.length; i++) {
+            if (Math.abs(coffin.x + 140 - (gaps[i].x1 + gaps[i].x2) * 0.5) < 340) {
+              nearChasm = true; break;
+            }
+          }
+          const targetZoom = camera.baseZoom * (nearChasm ? 0.86 : 1.0);
+          camera.zoom = lerp(camera.zoom, targetZoom, 0.04);
+          camera.x = lerp(camera.x, coffin.x + 85, 0.085);
+          camera.y = lerp(camera.y, coffin.y - 25, 0.085);
+        }
+        if (camera.shake > 0) camera.shake = Math.max(0, camera.shake - dt * 32);
+
+        updateHUD(tiltDeg);
+      }
+
+      // =====================================================================
+      // 10. HUD, ELEVATION MINIMAP & MODALS
+      // =====================================================================
+      function updateHUD(tiltDeg) {
+        const prog = clamp(Math.round(((coffin.x - startX) / (finishX - startX)) * 100), 0, 100);
+        document.getElementById('hudProgTxt').textContent = prog + '%';
+        const litCount = checkpoints.filter((c) => c.lit).length;
+        document.getElementById('hudCpTxt').textContent = `🏮 存档点 ${litCount}/${checkpoints.length}`;
+
+        const tiltEl = document.getElementById('hudTilt');
+        const panel = document.getElementById('statusPanel');
+        tiltEl.textContent = Math.round(tiltDeg) + '°';
+        if (tiltDeg > 26 || ragdoll.outside) {
+          tiltEl.style.color = '#f87171';
+          panel.classList.add('danger-pulse');
+        } else if (tiltDeg > 15) {
+          tiltEl.style.color = '#fbbf24';
+          panel.classList.remove('danger-pulse');
+        } else {
+          tiltEl.style.color = '#4ade80';
+          panel.classList.remove('danger-pulse');
+        }
+
+        const stEl = document.getElementById('hudCorpseState');
+        if (ragdoll.brokenCount > 0) {
+          stEl.textContent = ragdoll.brokenCount >= 3 ? '四分五裂' : '残缺';
+          stEl.style.color = '#ef4444';
+        } else if (ragdoll.outside) {
+          stEl.textContent = '飞出棺外';
+          stEl.style.color = '#f87171';
+        } else if (tiltDeg > 20) {
+          stEl.textContent = '滑移危险';
+          stEl.style.color = '#fbbf24';
+        } else {
+          stEl.textContent = '完好';
+          stEl.style.color = '#4ade80';
+        }
+
+        const m = String(Math.floor(levelTime / 60)).padStart(2, '0');
+        const s = String(Math.floor(levelTime % 60)).padStart(2, '0');
+        document.getElementById('hudTimer').textContent = `${m}:${s}`;
+
+        // Update Tension Visualizer Bar
+        const tVal = audio.tension;
+        document.getElementById('tensionFill').style.width = `${Math.round(tVal * 100)}%`;
+        const tLbl = document.getElementById('tensionLabel');
+        if (tVal > 0.72) {
+          tLbl.textContent = '🩸 生死一线';
+          tLbl.style.color = '#f87171';
+          tLbl.style.borderColor = 'rgba(239,68,68,0.75)';
+        } else if (tVal > 0.50) {
+          tLbl.textContent = '💓 屏息险境';
+          tLbl.style.color = '#fbbf24';
+          tLbl.style.borderColor = 'rgba(251,191,36,0.55)';
+        } else if (tVal > 0.30) {
+          tLbl.textContent = '🌫️ 暗流涌动';
+          tLbl.style.color = '#d6cfc2';
+          tLbl.style.borderColor = 'rgba(176,142,82,0.4)';
+        } else {
+          tLbl.textContent = '🕯️ 阴森潜行';
+          tLbl.style.color = '#a8a092';
+          tLbl.style.borderColor = 'rgba(176,142,82,0.25)';
+        }
+
+        drawMinimap();
+      }
+
+      function drawMinimap() {
+        const mw = mmCanvas.width, mh = mmCanvas.height;
+        mmCtx.clearRect(0, 0, mw, mh);
+
+        const spanX = Math.max(1, finishX - startX);
+        const spanY = Math.max(120, maxWorldY - minWorldY);
+        const mapX = (wx) => clamp(((wx - startX) / spanX) * (mw - 12) + 6, 2, mw - 2);
+        const mapY = (wy) => clamp(((wy - minWorldY) / spanY) * (mh - 8) + 4, 2, mh - 2);
+
+        // Draw red broken-road gaps
+        mmCtx.fillStyle = 'rgba(220, 38, 38, 0.35)';
+        for (const g of gaps) {
+          const x1 = mapX(g.x1), x2 = mapX(g.x2);
+          mmCtx.fillRect(x1, 0, Math.max(2, x2 - x1), mh);
+        }
+
+        // Draw terrain elevation profile
+        mmCtx.strokeStyle = '#9ca3af';
+        mmCtx.lineWidth = 1.5;
+        for (const sp of terrainSpans) {
+          if (sp.pts.length < 2) continue;
+          mmCtx.beginPath();
+          mmCtx.moveTo(mapX(sp.pts[0].x), mapY(sp.pts[0].y));
+          for (let i = 1; i < sp.pts.length; i++) {
+            mmCtx.lineTo(mapX(sp.pts[i].x), mapY(sp.pts[i].y));
+          }
+          mmCtx.stroke();
+        }
+
+        // Draw checkpoints
+        for (const cp of checkpoints) {
+          mmCtx.fillStyle = cp.lit ? '#fbbf24' : '#52525b';
+          mmCtx.beginPath();
+          mmCtx.arc(mapX(cp.x), mapY(cp.y) - 2, 2.5, 0, Math.PI * 2);
+          mmCtx.fill();
+        }
+
+        // Finish mausoleum marker
+        mmCtx.fillStyle = '#f5deb3';
+        mmCtx.fillRect(mapX(finishX) - 2, mapY(finishY) - 6, 4, 6);
+
+        // Live player marker
+        if (coffin) {
+          mmCtx.fillStyle = '#38bdf8';
+          mmCtx.beginPath();
+          mmCtx.arc(mapX(coffin.x), mapY(coffin.y) - 1, 3, 0, Math.PI * 2);
+          mmCtx.fill();
+        }
+      }
+
+      function showFailModal(title, sub) {
+        gameState = 'lost';
+        audio.update(0.1, { tension: 0.15, biomeId: LEVEL_DEFS[curLvIdx].biome, wind: 0, nearAbyss: false, boulderProx: 0, active: false });
+        document.getElementById('resIcon').textContent = '💀';
+        document.getElementById('resTitle').textContent = title;
+        document.getElementById('resTitle').style.color = '#f87171';
+        document.getElementById('resSub').textContent = sub;
+        document.getElementById('resStats').style.display = 'none';
+        const btn = document.getElementById('btnResPrimary');
+        btn.textContent = activeCpIdx >= 0 ? `🏮 回到存档点 #${activeCpIdx + 1} (R)` : '🔄 重开本关 (R)';
+        btn.onclick = () => respawnAtCheckpoint();
+        document.getElementById('resultModal').classList.remove('hidden');
+      }
+
+      function triggerWin() {
+        gameState = 'won';
+        audio.playWinCadence();
+        audio.update(0.1, { tension: 0.08, biomeId: LEVEL_DEFS[curLvIdx].biome, wind: 0, nearAbyss: false, boulderProx: 0, active: false });
+        const intact = ragdoll.joints.length - ragdoll.brokenCount;
+        const stars = intact === 10 ? 3 : (intact >= 8 ? 2 : 1);
+        const lvId = LEVEL_DEFS[curLvIdx].id;
+        if (!savedStars[lvId] || stars > savedStars[lvId]) {
+          savedStars[lvId] = stars;
+          try { localStorage.setItem('fb_abyss_stars_v1', JSON.stringify(savedStars)); } catch (_) {}
+        }
+
+        document.getElementById('resIcon').textContent = '⛪';
+        document.getElementById('resTitle').textContent = '天险征服·安抵圣墓！';
+        document.getElementById('resTitle').style.color = '#fcd34d';
+        document.getElementById('resSub').textContent = `第 ${lvId} 关「${LEVEL_DEFS[curLvIdx].name}」通关`;
+        document.getElementById('resStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+        const m = String(Math.floor(levelTime / 60)).padStart(2, '0');
+        const s = String(Math.floor(levelTime % 60)).padStart(2, '0');
+        document.getElementById('resTime').textContent = `${m}:${s}`;
+        document.getElementById('resIntact').textContent = `${intact}/10`;
+        document.getElementById('resStats').style.display = 'block';
+
+        const btn = document.getElementById('btnResPrimary');
+        if (curLvIdx < LEVEL_DEFS.length - 1) {
+          btn.textContent = '➡ 下一关';
+          btn.onclick = () => loadLevel(curLvIdx + 1);
+        } else {
+          btn.textContent = '🏆 全部通关！重玩本关';
+          btn.onclick = () => loadLevel(curLvIdx);
+        }
+        document.getElementById('resultModal').classList.remove('hidden');
+      }
+
+      // =====================================================================
+      // 11. DARK VICTORIAN REALISTIC RENDERER
+      // =====================================================================
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = window.innerWidth * dpr;
+        canvas.height = window.innerHeight * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const w = window.innerWidth;
+        camera.baseZoom = w < 520 ? 0.56 : (w < 860 ? 0.74 : 0.96);
+        camera.zoom = camera.baseZoom;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+      buildTextures();
+
+      function solve2BoneIK(sx, sy, tx, ty, l1, l2, bend) {
+        const dx = tx - sx, dy = ty - sy;
+        const d = clamp(hypot(dx, dy), Math.abs(l1 - l2) + 0.5, l1 + l2 - 0.5);
+        const a = Math.atan2(dy, dx);
+        const cosA = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+        const ea = a + Math.acos(cosA) * bend;
+        return { x: sx + Math.cos(ea) * l1, y: sy + Math.sin(ea) * l1 };
+      }
+
+      function drawTaperedLimb(x1, y1, x2, y2, w1, w2, fill, rim) {
+        const dx = x2 - x1, dy = y2 - y1;
+        const len = hypot(dx, dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+        ctx.beginPath();
+        ctx.moveTo(x1 + nx * w1, y1 + ny * w1);
+        ctx.lineTo(x2 + nx * w2, y2 + ny * w2);
+        ctx.lineTo(x2 - nx * w2, y2 - ny * w2);
+        ctx.lineTo(x1 - nx * w1, y1 - ny * w1);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (rim) {
+          ctx.strokeStyle = rim;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(x1 - nx * w1, y1 - ny * w1);
+          ctx.lineTo(x2 - nx * w2, y2 - ny * w2);
+          ctx.stroke();
+        }
+      }
+
+      function render() {
+        const w = window.innerWidth, h = window.innerHeight;
+        const lv = LEVEL_DEFS[curLvIdx];
+        const biome = BIOMES[lv.biome];
+
+        // 1. Overcast Gothic Sky
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, biome.skyTop);
+        sky.addColorStop(1, biome.skyBot);
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        // Pale Moon & Halo
+        const mx = w * 0.8, my = h * 0.17;
+        const mg = ctx.createRadialGradient(mx, my, 6, mx, my, 95);
+        mg.addColorStop(0, 'rgba(232, 226, 212, 0.72)');
+        mg.addColorStop(0.32, 'rgba(185, 195, 210, 0.16)');
+        mg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(mx, my, 95, 0, Math.PI * 2); ctx.fill();
+
+        // 2. Parallax Silhouettes
+        drawParallax(w, h, biome.id);
+
+        // 3. World Space
+        ctx.save();
+        const sx = (Math.random() - 0.5) * camera.shake;
+        const sy = (Math.random() - 0.5) * camera.shake;
+        ctx.translate(w / 2 + sx, h * 0.54 + sy);
+        ctx.scale(camera.zoom, camera.zoom);
+        ctx.translate(-camera.x, -camera.y);
+
+        const viewLeft = camera.x - (w / camera.zoom) * 0.7;
+        const viewRight = camera.x + (w / camera.zoom) * 0.7;
+
+        drawAbyssMist(viewLeft, viewRight);
+        drawMausoleumGate(finishX, finishY);
+        drawCheckpoints(viewLeft, viewRight);
+        drawTerrainSpans(biome, viewLeft, viewRight);
+        drawDynamicObstacles(viewLeft, viewRight);
+        drawBoulders();
+
+        // Blood Stains on Terrain
+        for (const bs of bloodStains) {
+          if (bs.x < viewLeft || bs.x > viewRight) continue;
+          ctx.fillStyle = 'rgba(110, 12, 16, 0.78)';
+          ctx.beginPath();
+          ctx.ellipse(bs.x, bs.y + 1, bs.r, bs.r * 0.32, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (coffin && ragdoll && p1 && p2) {
+          drawCoffinBack();
+          drawRealisticCorpse();
+          drawCoffinFront();
+          drawRealisticBearer(p1, false);
+          drawRealisticBearer(p2, true);
+        }
+
+        // Particles
+        for (const p of particles) {
+          ctx.globalAlpha = clamp(p.life, 0, 1);
+          ctx.fillStyle = p.type === 'blood' ? '#8c0d14' : (p.type === 'bone' ? '#d8d0be' : 'rgba(165, 155, 138, 0.65)');
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
+
+        // 4. Weather & Lightning & Vignette
+        drawWeather(w, h, biome);
+        if (lightningAlpha > 0) {
+          ctx.fillStyle = `rgba(220, 232, 255, ${lightningAlpha})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+        const vig = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.34, w / 2, h / 2, Math.max(w, h) * 0.78);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(0,0,0,0.65)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      function drawParallax(w, h, biomeId) {
+        ctx.save();
+        const scroll = camera.x * 0.14;
+        ctx.fillStyle = 'rgba(7, 8, 12, 0.7)';
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        const step = 140;
+        const off = -(scroll % step);
+        for (let x = off - step; x <= w + step * 2; x += step) {
+          const idx = Math.floor((x + scroll) / step);
+          const seed = Math.abs(Math.sin(idx * 19.37) * 43758.5) % 1;
+          if (biomeId === 'town') {
+            const bh = 90 + seed * 120;
+            ctx.lineTo(x, h - bh);
+            ctx.lineTo(x + step * 0.4, h - bh - (seed > 0.55 ? 74 : 16));
+            ctx.lineTo(x + step * 0.85, h - bh);
+          } else if (biomeId === 'mountain') {
+            ctx.lineTo(x + step * 0.45, h - 140 - seed * 170);
+            ctx.lineTo(x + step, h - 70);
+          } else {
+            ctx.lineTo(x + step * 0.5, h - 75 - seed * 68);
+            ctx.lineTo(x + step, h - 55);
+          }
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawAbyssMist(vl, vr) {
+        for (const g of gaps) {
+          if (g.x2 < vl || g.x1 > vr) continue;
+          const midY = Math.max(g.y1, g.y2) + 80;
+          const grad = ctx.createLinearGradient(0, midY - 60, 0, midY + 260);
+          grad.addColorStop(0, 'rgba(12, 16, 24, 0)');
+          grad.addColorStop(0.5, 'rgba(28, 36, 48, 0.35)');
+          grad.addColorStop(1, 'rgba(5, 6, 9, 0.95)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(g.x1 - 20, midY - 60, (g.x2 - g.x1) + 40, 320);
+        }
+      }
+
+      function drawTerrainSpans(biome, vl, vr) {
+        ctx.save();
+        for (const sp of terrainSpans) {
+          const pts = sp.pts;
+          if (pts.length < 2) continue;
+          if (pts[pts.length - 1].x < vl || pts[0].x > vr) continue;
+
+          // Solid jagged cliff body down into the abyss
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          const last = pts[pts.length - 1];
+          // Jagged right cliff face
+          ctx.lineTo(last.x - 10, last.y + 120);
+          ctx.lineTo(last.x + 6, last.y + 280);
+          ctx.lineTo(last.x - 12, last.y + 950);
+          // Jagged left cliff face
+          ctx.lineTo(pts[0].x + 12, pts[0].y + 950);
+          ctx.lineTo(pts[0].x - 6, pts[0].y + 280);
+          ctx.lineTo(pts[0].x + 10, pts[0].y + 120);
+          ctx.closePath();
+          ctx.fillStyle = Tex[biome.tex] || '#1a1c22';
+          ctx.fill();
+
+          // Top road/rock surface stroke
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.strokeStyle = biome.stroke;
+          ctx.lineWidth = 7;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+
+          // Highlight mud segments
+          ctx.strokeStyle = '#3d2c19';
+          ctx.lineWidth = 9;
+          for (const s of sp.segs) {
+            if (s.surf === 'mud') {
+              ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawDynamicObstacles(vl, vr) {
+        // 1. Swaying Bridges
+        for (const b of bridges) {
+          if (b.x2 < vl || b.x1 > vr) continue;
+          ctx.save();
+          ctx.strokeStyle = '#4a2e1b';
+          ctx.lineWidth = 11;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(b.x1, b.y1 + 4);
+          ctx.quadraticCurveTo((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2 + 4 + b.sag * 1.4, b.x2, b.y2 + 4);
+          ctx.stroke();
+          // Rope handrail
+          ctx.strokeStyle = 'rgba(160, 130, 88, 0.5)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(b.x1, b.y1 - 24);
+          ctx.quadraticCurveTo((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2 - 14 + b.sag * 1.1, b.x2, b.y2 - 24);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 2. Balanced Seesaws
+        for (const sw of seesaws) {
+          if (sw.cx + sw.halfLen < vl || sw.cx - sw.halfLen > vr) continue;
+          ctx.save();
+          ctx.fillStyle = '#2d313b';
+          ctx.beginPath();
+          ctx.moveTo(sw.cx, sw.cy + 4);
+          ctx.lineTo(sw.cx - 18, sw.cy + 42);
+          ctx.lineTo(sw.cx + 18, sw.cy + 42);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.translate(sw.cx, sw.cy);
+          ctx.rotate(sw.angle);
+          ctx.fillStyle = Tex.oak || '#4a2e1b';
+          ctx.fillRect(-sw.halfLen, -7, sw.halfLen * 2, 14);
+          ctx.strokeStyle = '#180d06';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(-sw.halfLen, -7, sw.halfLen * 2, 14);
+          ctx.restore();
+        }
+
+        // 3. Crumbling Stone Ledges
+        for (const cr of crumbles) {
+          if (cr.x2 < vl || cr.x1 > vr) continue;
+          ctx.save();
+          const jitter = cr.state === 'shaking' ? (Math.random() - 0.5) * 5 : 0;
+          ctx.translate(jitter, 0);
+          ctx.fillStyle = cr.state === 'shaking' ? '#4a3535' : '#323640';
+          ctx.fillRect(cr.x1, cr.y, cr.x2 - cr.x1, 20);
+          ctx.strokeStyle = cr.state === 'shaking' ? '#ef4444' : '#5a6070';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(cr.x1, cr.y, cr.x2 - cr.x1, 20);
+          // Crack lines
+          ctx.strokeStyle = '#111318';
+          ctx.beginPath();
+          ctx.moveTo(cr.x1 + 35, cr.y); ctx.lineTo(cr.x1 + 48, cr.y + 12); ctx.lineTo(cr.x1 + 42, cr.y + 20);
+          ctx.moveTo(cr.x2 - 45, cr.y); ctx.lineTo(cr.x2 - 58, cr.y + 14);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 4. Counterweight Wooden Lifts
+        for (const lf of lifts) {
+          if (lf.x2 < vl || lf.x1 > vr) continue;
+          ctx.save();
+          // Vertical pulley chains
+          ctx.strokeStyle = 'rgba(120, 125, 138, 0.5)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(lf.x1 + 14, lf.baseY - lf.amp - 160); ctx.lineTo(lf.x1 + 14, lf.y);
+          ctx.moveTo(lf.x2 - 14, lf.baseY - lf.amp - 160); ctx.lineTo(lf.x2 - 14, lf.y);
+          ctx.stroke();
+
+          ctx.fillStyle = Tex.oak || '#4a2e1b';
+          ctx.fillRect(lf.x1, lf.y, lf.x2 - lf.x1, 16);
+          ctx.strokeStyle = '#b4904d';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(lf.x1, lf.y, lf.x2 - lf.x1, 16);
+          ctx.restore();
+        }
+      }
+
+      function drawCheckpoints(vl, vr) {
+        for (const cp of checkpoints) {
+          if (cp.x < vl - 100 || cp.x > vr + 100) continue;
+          ctx.save();
+          ctx.translate(cp.x, cp.y);
+          // Wrought iron gothic lamppost
+          ctx.fillStyle = '#1c1e26';
+          ctx.fillRect(-3, -110, 6, 110);
+          ctx.fillRect(-10, -6, 20, 6);
+          ctx.strokeStyle = '#2d303c';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, -108); ctx.quadraticCurveTo(18, -118, 22, -96);
+          ctx.stroke();
+
+          // Lantern housing
+          ctx.fillStyle = cp.lit ? '#fde047' : '#262830';
+          ctx.fillRect(17, -96, 10, 14);
+          ctx.strokeStyle = '#6b5328';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(17, -96, 10, 14);
+
+          if (cp.lit) {
+            const flick = 0.9 + Math.sin(levelTime * 18) * 0.1;
+            const g = ctx.createRadialGradient(22, -89, 4, 22, -89, 125 * flick);
+            g.addColorStop(0, 'rgba(255, 196, 78, 0.5)');
+            g.addColorStop(0.4, 'rgba(218, 128, 38, 0.14)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(22, -89, 125 * flick, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawBoulders() {
+        for (const b of boulders) {
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.rotate(b.angle);
+          const g = ctx.createRadialGradient(-b.r * 0.3, -b.r * 0.3, 2, 0, 0, b.r);
+          g.addColorStop(0, '#5a606b');
+          g.addColorStop(1, '#1e2128');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawMausoleumGate(x, y) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = '#252731';
+        ctx.fillRect(-60, -170, 22, 170);
+        ctx.fillRect(38, -170, 22, 170);
+        ctx.strokeStyle = '#b49456';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, -165, 49, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = '#dfd0ab';
+        ctx.font = 'bold 13px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⛪ 圣墓大门', 0, -222);
+
+        const glow = ctx.createRadialGradient(0, -85, 10, 0, -85, 115);
+        glow.addColorStop(0, 'rgba(214, 176, 98, 0.28)');
+        glow.addColorStop(1, 'rgba(214, 176, 98, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(0, -85, 115, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawCoffinBack() {
+        ctx.save();
+        ctx.translate(coffin.x, coffin.y);
+        ctx.rotate(coffin.angle);
+        ctx.fillStyle = '#22140c';
+        ctx.fillRect(-78, -22, 156, 32);
+        ctx.fillStyle = Tex.velvet || '#3d0b14';
+        ctx.fillRect(-73, -17, 146, 25);
+        const pg = ctx.createLinearGradient(-70, -12, -46, 6);
+        pg.addColorStop(0, '#cfc7b8');
+        pg.addColorStop(1, '#7c7468');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.ellipse(-56, 0, 15, 7, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawCoffinFront() {
+        ctx.save();
+        ctx.translate(coffin.x, coffin.y);
+        ctx.rotate(coffin.angle);
+        ctx.fillStyle = Tex.oak || '#382215';
+        ctx.beginPath();
+        ctx.moveTo(-82, 0); ctx.lineTo(82, 0); ctx.lineTo(78, 18); ctx.lineTo(-78, 18);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(220, 195, 155, 0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(-81, 0.5); ctx.lineTo(81, 0.5); ctx.stroke();
+
+        ctx.fillStyle = '#18181c';
+        ctx.fillRect(-81, 0, 10, 17);
+        ctx.fillRect(71, 0, 10, 17);
+        ctx.fillStyle = '#a6874a';
+        ctx.fillRect(-62, 7, 124, 2.2);
+
+        ctx.strokeStyle = '#c4a25e';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(-74, 9, 4.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(74, 9, 4.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawRealisticCorpse() {
+        const n = ragdoll.nodes;
+        const j = ragdoll.joints;
+        const drawBone = (idx, w1, w2, col, rim) => {
+          if (j[idx].broken) return;
+          const a = n[j[idx].a], b = n[j[idx].b];
+          drawTaperedLimb(a.x, a.y, b.x, b.y, w1, w2, col, rim);
+        };
+
+        drawBone(8, 5.5, 4.2, '#14161d');
+        drawBone(9, 4.2, 3.2, '#111319');
+        drawBone(4, 4.0, 3.2, '#1c1e26');
+        drawBone(5, 3.2, 2.6, '#171921');
+
+        drawBone(1, 8.2, 7.6, '#21232d', 'rgba(180,190,205,0.16)');
+        drawBone(6, 5.8, 4.4, '#1b1d26', 'rgba(170,180,195,0.12)');
+        drawBone(7, 4.4, 3.4, '#161820');
+        drawBone(2, 4.2, 3.4, '#262834', 'rgba(180,190,205,0.14)');
+        drawBone(3, 3.4, 2.6, '#1e202a');
+
+        for (let i = 0; i < n.length; i++) {
+          if (n[i].severed) {
+            ctx.fillStyle = '#7a0c12';
+            ctx.beginPath(); ctx.arc(n[i].x, n[i].y, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#dcd4c2';
+            ctx.beginPath(); ctx.arc(n[i].x, n[i].y, 1.8, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        const head = n[0], chest = n[1];
+        const headAng = j[0].broken ? (head.x * 0.08) : Math.atan2(chest.y - head.y, chest.x - head.x);
+        ctx.save();
+        ctx.translate(head.x, head.y);
+        ctx.rotate(headAng);
+        const hg = ctx.createRadialGradient(-2, -3, 2, 0, 0, 11);
+        hg.addColorStop(0, '#c8c2b6');
+        hg.addColorStop(0.7, '#8e887d');
+        hg.addColorStop(1, '#54504a');
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.ellipse(0, 0, 10.5, 9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#3b3936';
+        ctx.beginPath(); ctx.arc(-4, -3, 6, Math.PI * 0.7, Math.PI * 1.9); ctx.fill();
+        ctx.fillStyle = 'rgba(22, 18, 20, 0.45)';
+        ctx.beginPath(); ctx.ellipse(2, -3.5, 2.6, 1.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawRealisticBearer(b, isFront) {
+        const cosC = Math.cos(coffin.angle), sinC = Math.sin(coffin.angle);
+        const halfL = coffin.L / 2;
+        const hx = coffin.x + (isFront ? halfL : -halfL) * cosC;
+        const hy = coffin.y + (isFront ? halfL : -halfL) * sinC + 6;
+
+        const inAir = !b.grounded || b.airLock > 0;
+        const cOff = b.crouch * 12;
+        const hipX = b.x, hipY = b.y - 44 + cOff;
+        const shX = b.x + b.facing * 2, shY = b.y - 84 + cOff;
+
+        ctx.save();
+
+        const stride = inAir ? 13 : Math.sin(b.stride) * 18;
+        const lift = inAir ? -16 : 0;
+        const drawLeg = (fx, fy, col) => {
+          const knee = solve2BoneIK(hipX, hipY, fx, fy, 24, 24, b.facing);
+          drawTaperedLimb(hipX, hipY, knee.x, knee.y, 6.2, 4.6, col);
+          drawTaperedLimb(knee.x, knee.y, fx, fy, 4.5, 3.4, col);
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.rotate(inAir ? b.facing * 0.25 : b.slopeAngle);
+          ctx.fillStyle = '#0d0d10';
+          ctx.beginPath();
+          ctx.roundRect(-4, -4, 13 * b.facing, 5.5, 2);
+          ctx.fill();
+          ctx.restore();
+        };
+        drawLeg(b.x - stride, b.y + lift, '#121319');
+        drawLeg(b.x + stride, b.y + lift, '#1c1e27');
+
+        const sway = b.coatSway;
+        ctx.fillStyle = isFront ? '#17171f' : '#141822';
+        ctx.beginPath();
+        ctx.moveTo(shX - 11, shY - 2);
+        ctx.lineTo(shX + 11, shY - 2);
+        ctx.lineTo(hipX + 14 + sway * 0.4, hipY + 24);
+        ctx.lineTo(hipX - 15 + sway, hipY + 26);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = isFront ? 'rgba(218, 178, 108, 0.35)' : 'rgba(130, 175, 210, 0.32)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(shX - 10, shY);
+        ctx.lineTo(hipX - 14 + sway, hipY + 24);
+        ctx.stroke();
+
+        ctx.fillStyle = '#dcd6c8';
+        ctx.beginPath();
+        ctx.moveTo(shX - 4, shY - 4); ctx.lineTo(shX + 5, shY - 4); ctx.lineTo(shX + 1, shY + 5);
+        ctx.closePath(); ctx.fill();
+
+        const headX = shX + b.facing * 1, headY = shY - 14;
+        const hg = ctx.createRadialGradient(headX + b.facing * 2, headY - 2, 2, headX, headY, 10.5);
+        hg.addColorStop(0, '#d2c3b0');
+        hg.addColorStop(0.75, '#8f7d6a');
+        hg.addColorStop(1, '#4c4036');
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.ellipse(headX, headY, 8.5, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b4a28e';
+        ctx.beginPath();
+        ctx.moveTo(headX + b.facing * 7, headY - 2);
+        ctx.lineTo(headX + b.facing * 10.5, headY + 1.5);
+        ctx.lineTo(headX + b.facing * 7.5, headY + 3.5);
+        ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = '#09090d';
+        if (!isFront) {
+          ctx.fillRect(headX - 14, headY - 10, 28, 3.5);
+          ctx.fillRect(headX - 9, headY - 30, 18, 21);
+          ctx.fillStyle = '#4e7999';
+          ctx.fillRect(headX - 9, headY - 13, 18, 2.5);
+        } else {
+          ctx.beginPath(); ctx.ellipse(headX, headY - 9, 15, 3, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.roundRect(headX - 9.5, headY - 22, 19, 14, [7, 7, 1, 1]); ctx.fill();
+          ctx.fillStyle = '#b4904d';
+          ctx.fillRect(headX - 9.5, headY - 12, 19, 2.5);
+        }
+
+        const elbow = solve2BoneIK(shX, shY + 3, hx, hy, 28, 28, isFront ? 1 : -1);
+        drawTaperedLimb(shX, shY + 3, elbow.x, elbow.y, 4.8, 3.8, '#20222d', 'rgba(200,210,225,0.14)');
+        drawTaperedLimb(elbow.x, elbow.y, hx, hy, 3.8, 3.0, '#1a1c25');
+        ctx.fillStyle = '#0d0d11';
+        ctx.beginPath(); ctx.arc(hx, hy, 4.2, 0, Math.PI * 2); ctx.fill();
+
+        if (isFront) {
+          const lx = b.x + 24;
+          const ly = b.y - 52 + cOff + Math.sin(levelTime * 5) * 2.5;
+          const flick = 0.88 + Math.sin(levelTime * 23) * 0.12;
+          const glow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 175 * flick);
+          glow.addColorStop(0, 'rgba(255, 192, 88, 0.44)');
+          glow.addColorStop(0.42, 'rgba(218, 128, 38, 0.12)');
+          glow.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(lx, ly, 175 * flick, 0, Math.PI * 2); ctx.fill();
+
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(lx - 3.5, ly - 5, 7, 10);
+          ctx.strokeStyle = '#5c2d0c';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(lx - 3.5, ly - 5, 7, 10);
+        }
+
+        ctx.restore();
+      }
+
+      function drawWeather(w, h, biome) {
+        ctx.save();
+        for (const p of weatherParts) {
+          p.x += (p.vx + windForce * 420) * (1 / 60);
+          p.y += p.vy * (1 / 60);
+          if (p.x < -80) p.x = w + 80;
+          if (p.x > w + 80) p.x = -80;
+          if (p.y > h + 80) { p.y = -30; p.x = Math.random() * w; }
+
+          if (biome.weather === 'rain' || biome.weather === 'storm') {
+            ctx.strokeStyle = 'rgba(170, 190, 212, 0.28)';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x + (p.vx + windForce * 380) * 0.03, p.y + p.vy * 0.03);
+            ctx.stroke();
+          } else if (biome.weather === 'ash') {
+            ctx.fillStyle = 'rgba(185, 192, 205, 0.42)';
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.sz, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.fillStyle = 'rgba(175, 182, 198, 0.045)';
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.sz, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // =====================================================================
+      // 12. LEVEL SELECT & BUTTON WIRING
+      // =====================================================================
+      function renderLevelList() {
+        const body = document.getElementById('levelBody');
+        body.innerHTML = '';
+        ['town', 'mud', 'mountain', 'storm'].forEach((bId) => {
+          const b = BIOMES[bId];
+          const list = LEVEL_DEFS.filter((l) => l.biome === bId);
+          const sec = document.createElement('div');
+          sec.innerHTML = `
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+              <span style="width:10px; height:10px; border-radius:50%; background:${b.accent};"></span>
+              <strong style="font-size:14px; color:#f3d79e;">${b.name}</strong>
+              <span style="font-size:11px; color:#9a9285;">第 ${list[0].id}–${list[list.length - 1].id} 关</span>
+            </div>
+            <div class="level-grid"></div>
+          `;
+          const grid = sec.querySelector('.level-grid');
+          list.forEach((lv) => {
+            const st = savedStars[lv.id] || 0;
+            const btn = document.createElement('button');
+            btn.className = 'lv-card' + (lv.id - 1 === curLvIdx ? ' cur' : '');
+            btn.innerHTML = `
+              <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                <span style="font-size:12px; font-weight:800; color:#fcd34d;">#${lv.id} · ${(lv.len / 1000).toFixed(1)}km</span>
+                <span style="font-size:11px;">${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}</span>
+              </div>
+              <div style="font-size:12px; font-weight:700; color:#f4ede0; margin-bottom:2px;">${lv.name}</div>
+              <div style="font-size:10px; color:#9c9487;">${lv.desc}</div>
+            `;
+            btn.onclick = () => { audio.init(); loadLevel(lv.id - 1); };
+            grid.appendChild(btn);
+          });
+          body.appendChild(sec);
+        });
+      }
+
+      document.getElementById('btnPlay').onclick = () => { audio.init(); loadLevel(0); };
+      document.getElementById('btnStartLevels').onclick = () => { audio.init(); renderLevelList(); document.getElementById('levelModal').classList.remove('hidden'); };
+      document.getElementById('btnLevels').onclick = () => { renderLevelList(); document.getElementById('levelModal').classList.remove('hidden'); };
+      document.getElementById('btnCloseLevels').onclick = () => { document.getElementById('levelModal').classList.add('hidden'); };
+      document.getElementById('btnResLevels').onclick = () => { renderLevelList(); document.getElementById('levelModal').classList.remove('hidden'); };
+      document.getElementById('btnRespawn').onclick = () => { audio.init(); respawnAtCheckpoint(); };
+      document.getElementById('btnRestart').onclick = () => { audio.init(); loadLevel(curLvIdx); };
+      document.getElementById('btnResRestart').onclick = () => { audio.init(); loadLevel(curLvIdx); };
+      document.getElementById('btnBgm').onclick = () => { audio.init(); document.getElementById('btnBgm').textContent = audio.toggleBgm() ? '🔇' : '🎵'; };
+      document.getElementById('btnSfx').onclick = () => { audio.init(); document.getElementById('btnSfx').textContent = audio.toggleSfx() ? '🔕' : '🔊'; };
+      document.getElementById('btnTouch').onclick = () => { showTouch = !showTouch; syncTouchUI(); };
+
+      // =====================================================================
+      // 13. FIXED-TIMESTEP MAIN LOOP (60Hz)
+      // =====================================================================
+      const FIXED_DT = 1 / 60;
+      let acc = 0;
+      let lastTs = performance.now();
+
+      function mainLoop(now) {
+        try {
+          const frameDt = Math.min(0.05, (now - lastTs) / 1000);
+          lastTs = now;
+          acc += frameDt;
+          let steps = 0;
+          while (acc >= FIXED_DT && steps < 4) {
+            stepPhysics(FIXED_DT);
+            acc -= FIXED_DT;
+            steps++;
+          }
+          render();
+        } catch (err) {
+          console.error('GameLoop Error:', err);
+        }
+        requestAnimationFrame(mainLoop);
+      }
+
+      window.onload = function () {
+        syncTouchUI();
+        loadLevel(0);
+        gameState = 'menu';
+        document.getElementById('startModal').classList.remove('hidden');
+        requestAnimationFrame(mainLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
