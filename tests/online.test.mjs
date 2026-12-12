@@ -134,4 +134,20 @@ slowGuest.game.online.socket.send(JSON.stringify({ type: 'action', action: 'act'
 for (let i = 0; i < 10; i++) { slowHost.game.step(1 / 60); slowHost.game.update(1 / 60); slowGuest.game.update(1 / 60); }
 assert.ok(slowHost.game.state().p1.holding && slowHost.game.state().p2.holding);
 assert.ok(slowGuest.game.state().p1.holding && slowGuest.game.state().p2.holding);
-console.log('稳抬版联机邀请与双端握持：通过');
+for (const node of slowHost.game.state().corpse.nodes) { node.x -= 130; node.ox -= 130; }
+function tickOnline(count) {
+  for (let i = 0; i < count; i++) {
+    slowHost.game.step(1 / 60);
+    slowHost.game.update(1 / 60);
+    slowGuest.game.update(1 / 60);
+  }
+}
+tickOnline(120);
+assert.ok(slowGuest.game.state().corpse.spilled);
+slowGuest.game.onlineControl('Act', true);
+tickOnline(30);
+for (const client of [slowHost, slowGuest]) {
+  const { p1, p2, corpse } = client.game.state();
+  assert.ok(p1.holding && p2.holding && corpse.inCoffin && !corpse.spilled);
+}
+console.log('稳抬版联机邀请、双端握持与客人收回遗体：通过');

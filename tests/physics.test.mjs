@@ -290,20 +290,36 @@ assert.ok(Math.abs(linked.state().p1.x - 114) < 2);
 linked.input.p2Left = false;
 frames(120);
 assert.ok(Math.abs(linked.state().p1.x - 260) < 15 && linked.state().p2.holding);
-// Drop onto solid ground behind the team, away from the first gap.
-for (const node of linked.state().corpse.nodes) { node.x -= 200; node.ox -= 200; }
 linked.input.p1Right = false;
-frames(3);
-assert.equal(linked.state().pendingFail, null, '飞出棺沿但仍在空中');
-assert.equal(linked.state().corpse.inCoffin, false);
+// Jump together and accelerate away from the airborne body, then go back for it.
+linked.start(0);
+frames(150);
+linked.input.p1JumpBuf = linked.input.p2JumpBuf = 0.14;
+for (let i = 0; i < 180; i++) {
+  linked.input.p1Right = linked.input.p2Right = i >= 3 && i < 35;
+  linked.step(1 / 60);
+  assert.equal(linked.state().pendingFail, null);
+}
+const dropped = linked.state().corpse;
+assert.ok(dropped.spilled && !dropped.inCoffin);
+assert.equal(linked.snapshot().spillCount, 1);
+const integrity = dropped.integrity;
+assert.ok(integrity > 0 && integrity < 100);
+linked.act(linked.state().p1);
+assert.equal(dropped.inCoffin, false, '距离过远不能收回');
+linked.input.p1Left = linked.input.p2Left = true;
 frames(35);
-assert.equal(linked.state().pendingFail?.reason, 'spill');
-frames(100);
-assert.equal(linked.state().gameState, 'lost');
-linked.respawn();
+linked.input.p1Left = linked.input.p2Left = false;
+frames(20);
+linked.act(linked.state().p2);
+frames(90);
 assert.ok(linked.state().p1.holding && linked.state().p2.holding && linked.state().corpse.inCoffin);
+assert.equal(linked.state().corpse.integrity, integrity);
+assert.equal(linked.state().corpse.spilled, false);
+assert.equal(linked.state().gameState, 'playing');
+assert.equal(linked.snapshot().respawnsCount, 0);
 linked.finish();
 frames(2);
 assert.equal(JSON.parse(saved.get('fb_steady_stars_v2'))['1'], 2);
 assert.equal(JSON.parse(saved.get('fb_abyss_stars_v2'))['1'], 3);
-console.log('稳抬版速度、握持、错峰跳跃、反向制动、掉落重试与独立星级：通过');
+console.log('稳抬版速度、握持、错峰跳跃、反向制动、落地收回与独立星级：通过');

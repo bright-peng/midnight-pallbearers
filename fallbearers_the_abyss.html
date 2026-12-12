@@ -549,7 +549,7 @@
     @media (max-width: 540px), (max-height: 500px) {
       #startModal .start-actions { position: sticky; bottom: -12px; padding: 4px 0 12px; margin-bottom: -12px; background: #0a0b0f; }
     }
-    body:not(.steady) .steady-only, .steady .classic-only, .steady .t-btn.act { display: none; }
+    body:not(.steady) .steady-only, .steady .classic-only { display: none; }
     .version-link { display: inline-block; color: #e2c58e; margin-bottom: 8px; font-size: 13px; text-underline-offset: 3px; }
   </style>
 </head>
@@ -617,9 +617,9 @@
 
   <!-- ===== DESKTOP KEYBOARD HINT ===== -->
   <div id="desktopHint">
-    <span><strong style="color:#7dd3fc;">P1(后):</strong> <kbd>A</kbd><kbd>D</kbd> 移 · <kbd>W</kbd><kbd>S</kbd> 站/蹲 · <kbd>Space</kbd>/<kbd>E</kbd> 跳<span class="classic-only"> · <kbd>F</kbd> 拾/放</span></span>
+    <span><strong style="color:#7dd3fc;">P1(后):</strong> <kbd>A</kbd><kbd>D</kbd> 移 · <kbd>W</kbd><kbd>S</kbd> 站/蹲 · <kbd>Space</kbd>/<kbd>E</kbd> 跳 · <kbd>F</kbd> <span class="classic-only">拾/放</span><span class="steady-only">收回</span></span>
     <span style="opacity:0.3;">|</span>
-    <span><strong style="color:#fcd34d;">P2(前):</strong> <kbd>←</kbd><kbd>→</kbd> 移 · <kbd>↑</kbd><kbd>↓</kbd> 站/蹲 · <kbd>Enter</kbd>/<kbd>Shift</kbd>/<kbd>L</kbd> 跳<span class="classic-only"> · <kbd>K</kbd> 拾/放</span></span>
+    <span><strong style="color:#fcd34d;">P2(前):</strong> <kbd>←</kbd><kbd>→</kbd> 移 · <kbd>↑</kbd><kbd>↓</kbd> 站/蹲 · <kbd>Enter</kbd>/<kbd>Shift</kbd>/<kbd>L</kbd> 跳 · <kbd>K</kbd> <span class="classic-only">拾/放</span><span class="steady-only">收回</span></span>
     <span style="opacity:0.3;">|</span>
     <span><kbd>R</kbd> 存档点 · <kbd>Esc</kbd> 选关</span>
   </div>
@@ -630,7 +630,7 @@
       <div class="touch-header">
         <span class="touch-tag" style="color:#7dd3fc; border-color:rgba(125,211,252,0.35);">P1 后方</span>
         <button data-ctrl="p1Jump" class="t-btn jump">⬆ 跳</button>
-        <button data-ctrl="p1Act" class="t-btn act">✊ 拾/放</button>
+        <button data-ctrl="p1Act" class="t-btn act"><span class="classic-only">✊ 拾/放</span><span class="steady-only">收回</span></button>
       </div>
       <div class="touch-row">
         <button data-ctrl="p1Left" class="t-btn"><span style="font-size:18px; line-height:1;">◀</span><span style="font-size:9px; opacity:0.75;">后退</span></button>
@@ -644,7 +644,7 @@
 
     <div class="touch-cluster" style="align-items:flex-end;">
       <div class="touch-header">
-        <button data-ctrl="p2Act" class="t-btn act">✊ 拾/放</button>
+        <button data-ctrl="p2Act" class="t-btn act"><span class="classic-only">✊ 拾/放</span><span class="steady-only">收回</span></button>
         <button data-ctrl="p2Jump" class="t-btn jump">⬆ 跳</button>
         <span class="touch-tag" style="color:#fcd34d; border-color:rgba(252,211,77,0.35);">P2 前方</span>
       </div>
@@ -687,7 +687,7 @@
           <div>身位：<kbd>↑</kbd> 抬高 / <kbd>↓</kbd> 蹲下屈膝</div>
           <div>跳跃：<kbd>Enter</kbd>/<kbd>Shift</kbd>/<kbd>L</kbd><span class="classic-only"> · 拾/放：<kbd>K</kbd></span></div>
         </div>
-        <div class="steady-only" style="grid-column:1/-1; color:#c8bdac;">各自控制起跳和蹲下。遗体腾空时还能接住，落在棺外才算滑出。按 <kbd>R</kbd> 回到最近的引魂灯。</div>
+        <div class="steady-only" style="grid-column:1/-1; color:#c8bdac;">各自控制起跳和蹲下。遗体落地后若未断裂，将棺材移近遗体，按 <kbd>F</kbd> 或 <kbd>K</kbd> 收回，无需松手。按 <kbd>R</kbd> 回到最近的引魂灯。</div>
         <div class="classic-only" style="grid-column:1/-1; border-top:1px solid rgba(255,255,255,0.08); padding-top:8px; color:#9c9488; font-size:11px;">
           💡 <strong>操作诀窍</strong>：若同伴不动而你独自往前走，棺材会从同伴手中滑落！遗体颠出平地不会立刻摔碎，按 <kbd>F</kbd>/<kbd>K</kbd> 放手并抱起遗体放回棺中，再靠近棺端按 <kbd>F</kbd>/<kbd>K</kbd> 重新抬起。
         </div>
@@ -716,7 +716,7 @@
         <input id="roomLink" type="text" readonly />
         <button id="btnCopyRoom" class="vic-btn" style="margin-top:8px;">复制邀请链接</button>
       </div>
-      <p style="font-size:11px; color:#9c9488; line-height:1.5; margin:12px 0;">联机时每人控制一位角色；电脑可用方向键或 WASD、空格跳跃<span class="classic-only">、F 拾放</span>。手机请横屏游玩。</p>
+      <p style="font-size:11px; color:#9c9488; line-height:1.5; margin:12px 0;">联机时每人控制一位角色；电脑可用方向键或 WASD、空格跳跃<span class="classic-only">、F 拾放</span><span class="steady-only">、F 收回遗体</span>。手机请横屏游玩。</p>
       <div style="display:flex; justify-content:center; gap:8px;">
         <button id="btnLeaveRoom" class="vic-btn hidden">退出房间</button>
         <button id="btnCloseRoom" class="vic-btn">关闭</button>
@@ -2297,8 +2297,39 @@
         return { x: coffin.x + lx * c - ly * s, y: coffin.y + lx * s + ly * c };
       }
 
+      function withinPickupRange(b) {
+        const chest = corpse.nodes[2];
+        return hypot(b.x - chest.x, (b.y - 38) - chest.y) < 88;
+      }
+
+      function reseatCorpse(b) {
+        // Reset only the pose. Injury, integrity and the spill count survive pickup.
+        corpse.nodes = createCorpseInCoffin(coffin.x, coffin.y, coffin.angle).nodes;
+        if (steady) {
+          for (const n of corpse.nodes) {
+            n.ox -= coffin.vx * FIXED_DT;
+            n.oy -= coffin.vy * FIXED_DT;
+          }
+        }
+        corpse.inCoffin = true;
+        corpse.spilled = false;
+        audio.playPickup();
+        showToast(`⚰️ P${b.id} 已将遗体安放回棺材！`, 'cp-toast');
+      }
+
       function handleBearerAction(b) {
-        if (steady || gameState !== 'playing' || !b || b.inManhole || pendingFail) return;
+        if (gameState !== 'playing' || !b || b.inManhole || pendingFail) return;
+        if (steady) {
+          if (!corpse.spilled || corpse.inCoffin || corpse.brokenCount || corpse.integrity <= 0) return;
+          if (!withinPickupRange(p1) && !withinPickupRange(p2)) {
+            showToast('请把棺材移近遗体再收回', 'cp-toast');
+          } else if (Math.abs(coffin.angle) >= 1.1) {
+            showToast('请先放平棺材再收回遗体', 'cp-toast');
+          } else {
+            reseatCorpse(b);
+          }
+          return;
+        }
 
         // 1. If currently holding coffin -> release grip
         if (b.holding) {
@@ -2315,23 +2346,7 @@
           if (distCoff < 125 && Math.abs(coffin.angle) < 1.1) {
             b.carryCorpse = false;
             corpse.carriedBy = null;
-            // Re-seat corpse nicely inside the coffin
-            const c = Math.cos(coffin.angle), s = Math.sin(coffin.angle);
-            const offsets = [
-              { lx: -46, ly: -15 }, { lx: -32, ly: -13 }, { lx: -14, ly: -12 }, { lx: 10, ly: -11 },
-              { lx: -8, ly: -18 }, { lx: 4, ly: -17 }, { lx: 32, ly: -11 }, { lx: 52, ly: -11 }
-            ];
-            for (let i = 0; i < corpse.nodes.length; i++) {
-              const o = offsets[i];
-              const wx = coffin.x + o.lx * c - o.ly * s;
-              const wy = coffin.y + o.lx * s + o.ly * c;
-              corpse.nodes[i].x = corpse.nodes[i].ox = wx;
-              corpse.nodes[i].y = corpse.nodes[i].oy = wy;
-            }
-            corpse.inCoffin = true;
-            corpse.spilled = false;
-            audio.playPickup();
-            showToast(`⚰️ P${b.id} 已将遗体安放回棺材！`, 'cp-toast');
+            reseatCorpse(b);
           } else {
             b.carryCorpse = false;
             corpse.carriedBy = null;
@@ -2343,8 +2358,7 @@
 
         // 3. Free hands: prioritize picking up spilled corpse if close
         if (!corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
-          const chest = corpse.nodes[2];
-          if (hypot(b.x - chest.x, (b.y - 38) - chest.y) < 88) {
+          if (withinPickupRange(b)) {
             b.carryCorpse = true;
             corpse.carriedBy = b;
             audio.playPickup();
@@ -2906,8 +2920,13 @@
           : hypot(dx, dy) < COFFIN_HALF + 8 && Math.abs(coffin.angle) < 1.35;
 
         if (steady) {
-          if (!nowInCoffin && torsoOnGround && spawnGrace <= 0) {
-            triggerFail('spill', '遗体滑出棺材！', '遗体已落在棺外，请从引魂灯重试，尽量保持棺材平稳。');
+          if (nowInCoffin) corpse.spilled = false;
+          else if (torsoOnGround && !corpse.spilled) {
+            corpse.spilled = true;
+            spillCount++;
+          }
+          if (corpse.spilled && (corpse.brokenCount || corpse.integrity <= 0)) {
+            triggerFail('dismembered', '遗体已损毁，无法收回', '请从引魂灯重试。');
           }
         } else if (corpse.inCoffin && !nowInCoffin && spawnGrace <= 0) {
           corpse.spilled = true;
@@ -3277,7 +3296,9 @@
           cEl.textContent = `P${corpse.carriedBy.id}抱起`;
           cEl.style.color = '#60a5fa';
         } else if (!corpse.inCoffin) {
-          cEl.textContent = steady && !pendingFail ? '腾空中' : '掉出棺外!';
+          cEl.textContent = steady && !pendingFail
+            ? (corpse.spilled ? `待收回 ${Math.round(corpse.integrity)}%` : '腾空中')
+            : '掉出棺外!';
           cEl.style.color = '#f87171';
         } else {
           cEl.textContent = `${Math.round(corpse.integrity)}%`;
@@ -4104,13 +4125,14 @@
         ctx.restore();
 
         // Visual prompt above spilled corpse so players know they can pick it up!
-        if (!steady && !corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
+        if ((!steady || corpse.spilled) && !corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
           ctx.fillStyle = 'rgba(15, 18, 25, 0.85)';
           ctx.fillRect(n[2].x - 38, n[2].y - 36, 76, 18);
           ctx.fillStyle = '#4ade80';
           ctx.font = 'bold 10px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('按 F/K 拾取', n[2].x, n[2].y - 24);
+          const hint = withinPickupRange(p1) || withinPickupRange(p2) ? (showTouch ? '点击收回' : 'F/K 收回') : '移近遗体';
+          ctx.fillText(steady ? hint : '按 F/K 拾取', n[2].x, n[2].y - 24);
         }
         ctx.restore();
       }
@@ -4466,7 +4488,7 @@
         try { sessionStorage.setItem(`midnight-room-${role}-${room}`, online.token); } catch (_) {}
         clearInputs();
         document.body.classList.add(role === 'host' ? 'online-host' : 'online-guest');
-        document.getElementById('desktopHint').textContent = `联机 ${role === 'host' ? 'P1 后方' : 'P2 前方'}：WASD / 方向键移动、蹲下；空格跳跃${steady ? " · 稳抬版" : "；F 拾放"}`;
+        document.getElementById('desktopHint').textContent = `联机 ${role === 'host' ? 'P1 后方' : 'P2 前方'}：WASD / 方向键移动、蹲下；空格跳跃${steady ? "；F 收回遗体" : "；F 拾放"}`;
         document.getElementById('btnLeaveRoom').classList.remove('hidden');
         document.getElementById('inviteBox').classList[role === 'host' ? 'remove' : 'add']('hidden');
         const invite = new URL(window.location.href);
@@ -4487,6 +4509,12 @@
               applyOnlineState(1);
               online.target = null;
               online.epoch = saved.epoch + 1;
+              // Older steady rooms could have frozen a recoverable landing as a loss.
+              if (steady && pendingFail?.reason === 'spill' && !corpse.brokenCount && corpse.integrity > 0) {
+                pendingFail = null;
+                corpse.spilled = true;
+                spillCount++;
+              }
               ({ timeTotal, spawnGrace, slowMoTimer, windGustTimer, boulderTimer, creakCd } = saved.timers);
               cam.x = clamp((p1.x + p2.x + coffin.x) / 3 - (W / camScale) * 0.40, -240, finishX + 350 - W / camScale);
               cam.y = (coffin.y + Math.min(p1.y, p2.y)) * 0.5 - (H / camScale) * cameraAnchorY();
@@ -4738,7 +4766,6 @@
       }
 
       function onlineControl(action, down) {
-        if (steady && action === 'Act') return;
         const prefix = online.role === 'host' ? 'p1' : 'p2';
         if (['Left', 'Right', 'Up', 'Down'].includes(action)) {
           input[prefix + action] = down && onlineCanPlay();
@@ -4959,7 +4986,7 @@
         p1: p1 && { x: p1.x, y: p1.y, holding: p1.holding },
         p2: p2 && { x: p2.x, y: p2.y, holding: p2.holding },
         coffin: coffin && { x: coffin.x, y: coffin.y, angle: coffin.angle },
-        corpse: corpse && { inCoffin: corpse.inCoffin, integrity: corpse.integrity },
+        corpse: corpse && { inCoffin: corpse.inCoffin, spilled: corpse.spilled, integrity: corpse.integrity },
         controls: { p1Left: input.p1Left, p1Right: input.p1Right, p2Left: input.p2Left, p2Right: input.p2Right },
         elapsed: levelElapsed,
       });
