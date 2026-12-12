@@ -243,6 +243,22 @@ vm.runInNewContext(script.replace(marker, probe + marker), {
 });
 const linked = steadyWindow.__physicsTest;
 const frames = count => { for (let i = 0; i < count; i++) linked.frame(1 / 60); };
+// A simultaneous jump throws the chest beyond the old 82px limit before it falls back.
+for (const delay of [0, 6]) {
+  linked.start(0);
+  frames(150);
+  let peak = 0;
+  for (let i = 0; i < 140; i++) {
+    if (i === 0) linked.input.p1JumpBuf = 0.14;
+    if (i === delay) linked.input.p2JumpBuf = 0.14;
+    linked.step(1 / 60);
+    const { corpse, coffin, pendingFail } = linked.state();
+    peak = Math.max(peak, coffin.y - corpse.nodes[2].y);
+    assert.equal(pendingFail, null, '遗体仍可回落时不应判负');
+  }
+  assert.ok(peak > 82 && linked.state().corpse.inCoffin);
+  assert.equal(linked.state().gameState, 'playing');
+}
 linked.start(0);
 linked.act(linked.state().p1);
 linked.act(linked.state().p2);
@@ -274,8 +290,13 @@ assert.ok(Math.abs(linked.state().p1.x - 114) < 2);
 linked.input.p2Left = false;
 frames(120);
 assert.ok(Math.abs(linked.state().p1.x - 260) < 15 && linked.state().p2.holding);
-for (const node of linked.state().corpse.nodes) { node.x += 300; node.ox += 300; }
+// Drop onto solid ground behind the team, away from the first gap.
+for (const node of linked.state().corpse.nodes) { node.x -= 200; node.ox -= 200; }
+linked.input.p1Right = false;
 frames(3);
+assert.equal(linked.state().pendingFail, null, '飞出棺沿但仍在空中');
+assert.equal(linked.state().corpse.inCoffin, false);
+frames(35);
 assert.equal(linked.state().pendingFail?.reason, 'spill');
 frames(100);
 assert.equal(linked.state().gameState, 'lost');

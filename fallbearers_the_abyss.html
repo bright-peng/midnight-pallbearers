@@ -687,7 +687,7 @@
           <div>身位：<kbd>↑</kbd> 抬高 / <kbd>↓</kbd> 蹲下屈膝</div>
           <div>跳跃：<kbd>Enter</kbd>/<kbd>Shift</kbd>/<kbd>L</kbd><span class="classic-only"> · 拾/放：<kbd>K</kbd></span></div>
         </div>
-        <div class="steady-only" style="grid-column:1/-1; color:#c8bdac;">各自控制起跳和蹲下。遗体掉出即护送失败，按 <kbd>R</kbd> 回到最近的引魂灯。</div>
+        <div class="steady-only" style="grid-column:1/-1; color:#c8bdac;">各自控制起跳和蹲下。遗体腾空时还能接住，落在棺外才算滑出。按 <kbd>R</kbd> 回到最近的引魂灯。</div>
         <div class="classic-only" style="grid-column:1/-1; border-top:1px solid rgba(255,255,255,0.08); padding-top:8px; color:#9c9488; font-size:11px;">
           💡 <strong>操作诀窍</strong>：若同伴不动而你独自往前走，棺材会从同伴手中滑落！遗体颠出平地不会立刻摔碎，按 <kbd>F</kbd>/<kbd>K</kbd> 放手并抱起遗体放回棺中，再靠近棺端按 <kbd>F</kbd>/<kbd>K</kbd> 重新抬起。
         </div>
@@ -2788,6 +2788,10 @@
         }
 
         // 2. Iterative constraint solver + Coffin U-bed & Archway & Ground collisions
+        let torsoOnGround = false;
+        const bedHalfW = COFFIN_HALF - 10;
+        const rimTopY = -14;
+        const insideBed = (x, y) => Math.abs(x) < bedHalfW + 8 && y > rimTopY - 6 && y < 16;
         const iters = 5;
         for (let it = 0; it < iters; it++) {
           // Anatomical links
@@ -2829,11 +2833,9 @@
             let lx = relX * cos + relY * sin;
             let ly = -relX * sin + relY * cos;
 
-            const bedHalfW = COFFIN_HALF - 10;
             const floorY = 6 - n.r;
-            const rimTopY = -14; // Shallow rim so corpse can genuinely bounce/spill out on hard jolts!
 
-            if (lx > -bedHalfW - 8 && lx < bedHalfW + 8 && ly > rimTopY - 6 && ly < 16) {
+            if (insideBed(lx, ly)) {
               // Inside/resting on coffin floor
               if (ly > floorY) {
                 ly = floorY;
@@ -2868,6 +2870,7 @@
             // World ground collision (Resilient on gentle falls; bloody & dismembering on violent slams!)
             const g = sampleGround(n.x, n.y - 18, false);
             if (g && n.y + n.r > g.y) {
+              if ((i === 2 || i === 3) && it === iters - 1) torsoOnGround = true;
               const vyPxSec = (n.y - n.oy) / Math.max(0.001, dt);
               n.y = g.y - n.r;
               // Ground friction
@@ -2895,11 +2898,17 @@
         // Check whether corpse is currently inside coffin or spilled out
         const chest = corpse.nodes[2];
         const head = corpse.nodes[0];
-        const dChest = hypot(chest.x - coffin.x, chest.y - coffin.y);
-        const nowInCoffin = dChest < COFFIN_HALF + 8 && Math.abs(coffin.angle) < 1.35;
+        const dx = chest.x - coffin.x, dy = chest.y - coffin.y;
+        // A jump can lift the chest far above the rim. Keep simulating until it
+        // returns to the bed or lands outside. Falling into a gap is handled below.
+        const nowInCoffin = steady
+          ? insideBed(dx * cos + dy * sin, dy * cos - dx * sin)
+          : hypot(dx, dy) < COFFIN_HALF + 8 && Math.abs(coffin.angle) < 1.35;
 
-        if (steady && !nowInCoffin && spawnGrace <= 0) {
-          triggerFail('spill', '遗体滑出棺材！', '稳抬时无法松手拾取，请从引魂灯重试，尽量保持棺材平稳。');
+        if (steady) {
+          if (!nowInCoffin && torsoOnGround && spawnGrace <= 0) {
+            triggerFail('spill', '遗体滑出棺材！', '遗体已落在棺外，请从引魂灯重试，尽量保持棺材平稳。');
+          }
         } else if (corpse.inCoffin && !nowInCoffin && spawnGrace <= 0) {
           corpse.spilled = true;
           spillCount++;
@@ -3268,7 +3277,7 @@
           cEl.textContent = `P${corpse.carriedBy.id}抱起`;
           cEl.style.color = '#60a5fa';
         } else if (!corpse.inCoffin) {
-          cEl.textContent = '掉出棺外!';
+          cEl.textContent = steady && !pendingFail ? '腾空中' : '掉出棺外!';
           cEl.style.color = '#f87171';
         } else {
           cEl.textContent = `${Math.round(corpse.integrity)}%`;
