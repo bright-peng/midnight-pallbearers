@@ -31,7 +31,7 @@ class FakeSocket {
   }
 }
 
-function makeClient(storage = new Map()) {
+function makeClient(storage = new Map(), search = '') {
   const elements = new Map(), listeners = new Map(), documentListeners = new Map();
   const ctx = new Proxy({}, { get: (target, key) => target[key] ?? (() => {}) });
   function element(id = '') {
@@ -51,7 +51,7 @@ function makeClient(storage = new Map()) {
   const window = {
     innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,
     crypto: { getRandomValues: randomFillSync },
-    location: { href: 'https://bright-peng.github.io/midnight-pallbearers/fallbearers_the_abyss.html' },
+    location: { href: 'https://bright-peng.github.io/midnight-pallbearers/fallbearers_the_abyss.html' + search },
     addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
   };
   window.history = { replaceState: (_state, _title, url) => { window.location.href = url; } };
@@ -120,3 +120,18 @@ assert.ok(Math.abs(reloadedHost.game.state().coffin.x - 500) < 1, '房主刷新�
 guest.game.online.socket.close();
 assert.equal(reloadedHost.game.onlineCanPlay(), false, '断线时房主应暂停');
 console.log('双端输入、共享物理状态、后台暂停、选关、断线和房主恢复：通过');
+reloadedHost.game.online.socket.close();
+const slowHost = makeClient(undefined, '?mode=steady');
+const slowGuest = makeClient(undefined, '?mode=steady');
+slowHost.game.connectRoom('host', room);
+const invite = new URL(slowHost.document.getElementById('roomLink').value);
+assert.equal(invite.searchParams.get('mode'), 'steady');
+slowGuest.game.connectRoom('guest', invite.searchParams.get('room'));
+await new Promise(resolve => setImmediate(resolve));
+assert.ok(slowHost.game.onlineCanPlay());
+slowHost.game.onlineControl('Act', true);
+slowGuest.game.online.socket.send(JSON.stringify({ type: 'action', action: 'act' }));
+for (let i = 0; i < 10; i++) { slowHost.game.step(1 / 60); slowHost.game.update(1 / 60); slowGuest.game.update(1 / 60); }
+assert.ok(slowHost.game.state().p1.holding && slowHost.game.state().p2.holding);
+assert.ok(slowGuest.game.state().p1.holding && slowGuest.game.state().p2.holding);
+console.log('稳抬版联机邀请与双端握持：通过');

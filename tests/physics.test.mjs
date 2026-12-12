@@ -71,6 +71,7 @@ const probe = `
       window.__physicsTest = {
         start: loadLevel,
         step: stepPhysics,
+        frame: advanceFrame,
         act: handleBearerAction,
         respawn: respawnAtCheckpoint,
         finish: () => spawnActorsAt(finishX + 5, finishY),
@@ -235,3 +236,53 @@ for (let i = 0; i < 24; i++) {
   assert.ok(JSON.stringify({ type: 'state', state: game.snapshot() }).length < 65536, `第 ${i + 1} 关的联机状态过大`);
 }
 console.log('游戏物理、站姿与蹲行脚步、通关重试、暂停、多指、失焦和横屏视野：通过');
+
+const steadyWindow = { ...window, location: { href: 'https://game.test/?mode=steady' }, addEventListener() {} };
+vm.runInNewContext(script.replace(marker, probe + marker), {
+  ...sandbox, window: steadyWindow, document: { ...document, body: element() }, URL,
+});
+const linked = steadyWindow.__physicsTest;
+const frames = count => { for (let i = 0; i < count; i++) linked.frame(1 / 60); };
+linked.start(0);
+linked.act(linked.state().p1);
+linked.act(linked.state().p2);
+linked.input.p1Right = linked.input.p2Right = true;
+frames(60);
+const startX = linked.state().p1.x;
+frames(60);
+assert.ok(Math.abs(linked.state().p1.x - startX - 147) < 4, '稳抬版平地速度应为原版 210 的七成');
+assert.ok(Math.abs(linked.state().levelElapsed - 2) < 0.03);
+const jumped = new Set();
+for (let i = 0; i < 190; i++) {
+  const { p1, p2 } = linked.state();
+  for (const b of [p1, p2]) {
+    if (b.x >= 600 && !jumped.has(b.id)) {
+      linked.input[`p${b.id}JumpBuf`] = 0.14;
+      jumped.add(b.id);
+    }
+    assert.ok(b.holding);
+  }
+  frames(1);
+}
+assert.ok(linked.state().p1.x > 760 && linked.state().p1.grounded && linked.state().p2.grounded);
+assert.equal(linked.state().pendingFail, null);
+linked.start(0);
+linked.input.p1Right = linked.input.p2Left = true;
+linked.input.p2Right = false;
+frames(120);
+assert.ok(Math.abs(linked.state().p1.x - 114) < 2);
+linked.input.p2Left = false;
+frames(120);
+assert.ok(Math.abs(linked.state().p1.x - 260) < 15 && linked.state().p2.holding);
+for (const node of linked.state().corpse.nodes) { node.x += 300; node.ox += 300; }
+frames(3);
+assert.equal(linked.state().pendingFail?.reason, 'spill');
+frames(100);
+assert.equal(linked.state().gameState, 'lost');
+linked.respawn();
+assert.ok(linked.state().p1.holding && linked.state().p2.holding && linked.state().corpse.inCoffin);
+linked.finish();
+frames(2);
+assert.equal(JSON.parse(saved.get('fb_steady_stars_v2'))['1'], 2);
+assert.equal(JSON.parse(saved.get('fb_abyss_stars_v2'))['1'], 3);
+console.log('稳抬版速度、握持、错峰跳跃、反向制动、掉落重试与独立星级：通过');

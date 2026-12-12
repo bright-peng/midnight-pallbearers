@@ -549,6 +549,8 @@
     @media (max-width: 540px), (max-height: 500px) {
       #startModal .start-actions { position: sticky; bottom: -12px; padding: 4px 0 12px; margin-bottom: -12px; background: #0a0b0f; }
     }
+    body:not(.steady) .steady-only, .steady .classic-only, .steady .t-btn.act { display: none; }
+    .version-link { display: inline-block; color: #e2c58e; margin-bottom: 8px; font-size: 13px; text-underline-offset: 3px; }
   </style>
 </head>
 <body>
@@ -615,9 +617,9 @@
 
   <!-- ===== DESKTOP KEYBOARD HINT ===== -->
   <div id="desktopHint">
-    <span><strong style="color:#7dd3fc;">P1(后):</strong> <kbd>A</kbd><kbd>D</kbd> 移 · <kbd>W</kbd><kbd>S</kbd> 站/蹲 · <kbd>Space</kbd>/<kbd>E</kbd> 跳 · <kbd>F</kbd> 拾/放</span>
+    <span><strong style="color:#7dd3fc;">P1(后):</strong> <kbd>A</kbd><kbd>D</kbd> 移 · <kbd>W</kbd><kbd>S</kbd> 站/蹲 · <kbd>Space</kbd>/<kbd>E</kbd> 跳<span class="classic-only"> · <kbd>F</kbd> 拾/放</span></span>
     <span style="opacity:0.3;">|</span>
-    <span><strong style="color:#fcd34d;">P2(前):</strong> <kbd>←</kbd><kbd>→</kbd> 移 · <kbd>↑</kbd><kbd>↓</kbd> 站/蹲 · <kbd>Enter</kbd>/<kbd>Shift</kbd>/<kbd>L</kbd> 跳 · <kbd>K</kbd> 拾/放</span>
+    <span><strong style="color:#fcd34d;">P2(前):</strong> <kbd>←</kbd><kbd>→</kbd> 移 · <kbd>↑</kbd><kbd>↓</kbd> 站/蹲 · <kbd>Enter</kbd>/<kbd>Shift</kbd>/<kbd>L</kbd> 跳<span class="classic-only"> · <kbd>K</kbd> 拾/放</span></span>
     <span style="opacity:0.3;">|</span>
     <span><kbd>R</kbd> 存档点 · <kbd>Esc</kbd> 选关</span>
   </div>
@@ -661,8 +663,13 @@
   <div id="startModal" class="modal-bg">
     <div class="modal-card">
       <div style="font-size:11px; letter-spacing:0.24em; color:#c8a463; font-weight:800; margin-bottom:4px;">MIDNIGHT PALLBEARERS</div>
-      <h1 class="serif" style="font-size:30px; font-weight:900; color:#f4e6c8; margin-bottom:8px;">午夜抬棺</h1>
-      <p style="font-size:13px; color:#a8a092; line-height:1.6;">
+      <h1 class="serif" style="font-size:30px; font-weight:900; color:#f4e6c8; margin-bottom:8px;">午夜抬棺<span class="steady-only"> · 稳抬版</span></h1>
+      <a class="version-link classic-only" href="?mode=steady">切换到稳抬版 · 双手不松开，慢行 30%</a>
+      <a class="version-link steady-only" href="./fallbearers_the_abyss.html">切换到原版</a>
+      <p class="steady-only" style="font-size:13px; color:#c8bdac; line-height:1.6;">
+        两人始终握住棺材，步速放慢 30%。同向齐步走，一人走时减半，反向时停下。
+      </p>
+      <p class="classic-only" style="font-size:13px; color:#a8a092; line-height:1.6;">
         真正<strong style="color:#fcd34d;">完全独立</strong>的双人抬棺物理！走太快会直接扯脱同伴让棺材坠地！<br/>
         蹲下屈膝穿过<strong style="color:#93c5fd;">低矮铁刺拱门</strong>、跃过<strong style="color:#f87171;">未盖井盖</strong>；遗体被颠出路面后可松手<strong style="color:#4ade80;">拾取放回棺材</strong>！
       </p>
@@ -670,17 +677,18 @@
       <div class="ctrl-box">
         <div>
           <div style="color:#7dd3fc; font-weight:800; margin-bottom:2px;">👤 后方入殓师 (P1)</div>
-          <div>移动：<kbd>A</kbd> <kbd>D</kbd>（完全独立）</div>
+          <div>移动：<kbd>A</kbd> <kbd>D</kbd><span class="classic-only">（完全独立）</span></div>
           <div>身位：<kbd>W</kbd> 抬高 / <kbd>S</kbd> 蹲下屈膝</div>
-          <div>跳跃：<kbd>Space</kbd>/<kbd>E</kbd> · 拾/放：<kbd>F</kbd></div>
+          <div>跳跃：<kbd>Space</kbd>/<kbd>E</kbd><span class="classic-only"> · 拾/放：<kbd>F</kbd></span></div>
         </div>
         <div>
           <div style="color:#fcd34d; font-weight:800; margin-bottom:2px;">👤 前方入殓师 (P2)</div>
-          <div>移动：<kbd>←</kbd> <kbd>→</kbd>（完全独立）</div>
+          <div>移动：<kbd>←</kbd> <kbd>→</kbd><span class="classic-only">（完全独立）</span></div>
           <div>身位：<kbd>↑</kbd> 抬高 / <kbd>↓</kbd> 蹲下屈膝</div>
-          <div>跳跃：<kbd>Enter</kbd>/<kbd>Shift</kbd>/<kbd>L</kbd> · 拾/放：<kbd>K</kbd></div>
+          <div>跳跃：<kbd>Enter</kbd>/<kbd>Shift</kbd>/<kbd>L</kbd><span class="classic-only"> · 拾/放：<kbd>K</kbd></span></div>
         </div>
-        <div style="grid-column:1/-1; border-top:1px solid rgba(255,255,255,0.08); padding-top:8px; color:#9c9488; font-size:11px;">
+        <div class="steady-only" style="grid-column:1/-1; color:#c8bdac;">各自控制起跳和蹲下。遗体掉出即护送失败，按 <kbd>R</kbd> 回到最近的引魂灯。</div>
+        <div class="classic-only" style="grid-column:1/-1; border-top:1px solid rgba(255,255,255,0.08); padding-top:8px; color:#9c9488; font-size:11px;">
           💡 <strong>操作诀窍</strong>：若同伴不动而你独自往前走，棺材会从同伴手中滑落！遗体颠出平地不会立刻摔碎，按 <kbd>F</kbd>/<kbd>K</kbd> 放手并抱起遗体放回棺中，再靠近棺端按 <kbd>F</kbd>/<kbd>K</kbd> 重新抬起。
         </div>
       </div>
@@ -708,7 +716,7 @@
         <input id="roomLink" type="text" readonly />
         <button id="btnCopyRoom" class="vic-btn" style="margin-top:8px;">复制邀请链接</button>
       </div>
-      <p style="font-size:11px; color:#9c9488; line-height:1.5; margin:12px 0;">联机时每人控制一位角色；电脑可用方向键或 WASD、空格跳跃、F 拾放。手机请横屏游玩。</p>
+      <p style="font-size:11px; color:#9c9488; line-height:1.5; margin:12px 0;">联机时每人控制一位角色；电脑可用方向键或 WASD、空格跳跃<span class="classic-only">、F 拾放</span>。手机请横屏游玩。</p>
       <div style="display:flex; justify-content:center; gap:8px;">
         <button id="btnLeaveRoom" class="vic-btn hidden">退出房间</button>
         <button id="btnCloseRoom" class="vic-btn">关闭</button>
@@ -1618,9 +1626,16 @@
       let respawnsCount = 0;
       let spillCount = 0;
 
+      const steady = window.location ? new URL(window.location.href).searchParams.get('mode') === 'steady' : false;
+      const pace = steady ? 0.7 : 1;
+      const starsKey = steady ? 'fb_steady_stars_v2' : 'fb_abyss_stars_v2';
+      if (steady) {
+        document.body.classList.add('steady');
+        document.title = '午夜抬棺 · 稳抬版';
+      }
       let savedStars = {};
       try {
-        savedStars = JSON.parse(localStorage.getItem('fb_abyss_stars_v2') || '{}');
+        savedStars = JSON.parse(localStorage.getItem(starsKey) || '{}');
       } catch (_) {}
 
       // World geometry & entities
@@ -2276,15 +2291,14 @@
         return { x: b.x + fwdX, y: b.y - standH };
       }
 
-      function getCoffinGripWorld(which) {
-        const lx = which === 1 ? -COFFIN_HALF + 10 : COFFIN_HALF - 10;
-        const ly = 8;
+      function getCoffinGripWorld(which, inset = 10, ly = 8) {
+        const lx = which === 1 ? -COFFIN_HALF + inset : COFFIN_HALF - inset;
         const c = Math.cos(coffin.angle), s = Math.sin(coffin.angle);
         return { x: coffin.x + lx * c - ly * s, y: coffin.y + lx * s + ly * c };
       }
 
       function handleBearerAction(b) {
-        if (gameState !== 'playing' || !b || b.inManhole || pendingFail) return;
+        if (steady || gameState !== 'playing' || !b || b.inManhole || pendingFail) return;
 
         // 1. If currently holding coffin -> release grip
         if (b.holding) {
@@ -2413,8 +2427,10 @@
         b.armLift = lerp(b.armLift, targetLift, Math.min(1, dt * 10));
 
         // Horizontal movement speed (slower when crouching or carrying corpse)
-        const dir = (right ? 1 : 0) - (left ? 1 : 0);
-        if (dir !== 0) b.facing = dir;
+        const dir = steady
+          ? (Number(input.p1Right) - Number(input.p1Left) + Number(input.p2Right) - Number(input.p2Left)) / 2
+          : (right ? 1 : 0) - (left ? 1 : 0);
+        if (dir !== 0) b.facing = Math.sign(dir);
 
         const maxSpeed = (b.crouch > 0.35 ? 112 : (b.carryCorpse ? 155 : 210));
         const isMud = b.grounded && b.surf === 'mud';
@@ -2474,7 +2490,7 @@
             b.manholeX = mh.x;
             b.grounded = false;
             b.vy = Math.max(b.vy, 160);
-            if (b.holding) {
+            if (b.holding && !steady) {
               b.holding = false;
               audio.playSlipDrop();
             }
@@ -2577,6 +2593,22 @@
         }
       }
 
+      // Unequal terrain, crouching and collisions can still separate the two grips.
+      // Stop the faster bearer at arm's reach without pulling a partner through a wall.
+      function constrainStride() {
+        const span = COFFIN_LEN - 20 + 16; // grip spacing plus both palm offsets
+        const gap = p2.x - p1.x;
+        const excess = gap - clamp(gap, span - 20, span + 20);
+        if (!excess) return;
+        if (Math.abs(p1.vx) > Math.abs(p2.vx)) {
+          p1.x += excess;
+          p1.vx = p2.vx;
+        } else {
+          p2.x -= excess;
+          p2.vx = p1.vx;
+        }
+      }
+
       function updateCoffin(dt) {
         // Independent Dual-Player Mechanics:
         // Bearers apply forces ONLY to their respective grip end if holding === true.
@@ -2610,7 +2642,7 @@
             b.gripStrain = Math.max(0, b.gripStrain - dt * 5);
           }
 
-          if (dist > maxStretch && spawnGrace <= 0) {
+          if (!steady && dist > maxStretch && spawnGrace <= 0) {
             b.holding = false;
             b.gripStrain = 0;
             audio.playSlipDrop();
@@ -2713,7 +2745,7 @@
         // Coffin abyss check
         if (coffin.y > maxWorldY + 260) {
           audio.playAbyssFall();
-          triggerFail('coffin_abyss', '棺材坠入无底深渊！', '双人脱手导致木棺滑入深谷，请重新整队出发！');
+          triggerFail('coffin_abyss', '棺材坠入无底深渊！', steady ? '请看准断崖边缘，配合起跳。' : '双人脱手导致木棺滑入深谷，请重新整队出发！');
         }
       }
 
@@ -2866,7 +2898,9 @@
         const dChest = hypot(chest.x - coffin.x, chest.y - coffin.y);
         const nowInCoffin = dChest < COFFIN_HALF + 8 && Math.abs(coffin.angle) < 1.35;
 
-        if (corpse.inCoffin && !nowInCoffin && spawnGrace <= 0) {
+        if (steady && !nowInCoffin && spawnGrace <= 0) {
+          triggerFail('spill', '遗体滑出棺材！', '稳抬时无法松手拾取，请从引魂灯重试，尽量保持棺材平稳。');
+        } else if (corpse.inCoffin && !nowInCoffin && spawnGrace <= 0) {
           corpse.spilled = true;
           spillCount++;
           showToast('颠勺~翻面！遗体掉出，按 F 或 K 拾起！', 'gore-toast');
@@ -2880,11 +2914,25 @@
         }
       }
 
+      function advanceFailure(dt) {
+        pendingFail.timer -= dt;
+        if (pendingFail.timer > 0) return;
+        showFailModal(pendingFail.title, pendingFail.sub);
+        pendingFail = null;
+      }
+
       function stepPhysics(dt) {
         if (online.role && (online.role === 'guest' || !onlineCanPlay())) return;
         if (gameState !== 'playing' || portraitBlocked || document.hidden || !document.getElementById('levelModal').classList.contains('hidden')) return;
         const lv = LEVEL_DEFS[curLvIdx];
         const biome = BIOMES[lv.biome];
+
+        // Freeze the linked pose on failure instead of stretching arms down a shaft.
+        if (steady && pendingFail) {
+          shakeAmp = Math.max(0, shakeAmp - dt * 28);
+          advanceFailure(dt / pace);
+          return;
+        }
 
         // Slow-motion hit-stop for dramatic dismemberment/fails
         let sdt = dt;
@@ -2893,7 +2941,7 @@
           sdt = dt * 0.28;
         }
 
-        levelElapsed += dt;
+        levelElapsed += dt / pace;
         if (spawnGrace > 0) spawnGrace = Math.max(0, spawnGrace - dt);
         if (shakeAmp > 0) shakeAmp = Math.max(0, shakeAmp - dt * 28);
         if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 2.2);
@@ -2913,7 +2961,7 @@
         if (Math.abs(windForce) > 0.65) {
           alertEl.style.display = 'block';
           alertEl.textContent = windForce < 0 ? '💨 逆向峡谷强阵风来袭！压低身位稳住遗体！' : '💨 顺向强阵风推动！小心冲入前方断崖！';
-        } else if (corpse && !corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
+        } else if (!steady && corpse && !corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
           alertEl.style.display = 'block';
           alertEl.textContent = '😱 遗体掉出棺外！按 F(P1) 或 K(P2) 放手并抱起遗体放回棺中！';
         } else {
@@ -3022,6 +3070,12 @@
         // 4. Update Independent Bearers, Coffin & Corpse
         updateBearer(p1, input.p1Left, input.p1Right, input.p1Up, input.p1Down, 'p1JumpBuf', sdt, lv);
         updateBearer(p2, input.p2Left, input.p2Right, input.p2Up, input.p2Down, 'p2JumpBuf', sdt, lv);
+        if (steady) {
+          constrainStride();
+          if (Math.abs(p1.y - p2.y) > COFFIN_LEN) {
+            triggerFail('abyss', '同伴坠落！', '两人分别在断崖边起跳，保持棺材平稳。');
+          }
+        }
         updateCoffin(sdt);
         updateCorpse(sdt);
 
@@ -3066,12 +3120,8 @@
 
         // 8. Pending Fail Countdown -> Show Result Modal
         if (pendingFail) {
-          pendingFail.timer -= dt;
-          if (pendingFail.timer <= 0) {
-            showFailModal(pendingFail.title, pendingFail.sub);
-            pendingFail = null;
-            return;
-          }
+          advanceFailure(dt);
+          if (!pendingFail) return;
         }
 
         // 9. Smooth Camera Tracking
@@ -3154,7 +3204,7 @@
         const lvId = LEVEL_DEFS[curLvIdx].id;
         if (!savedStars[lvId] || stars > savedStars[lvId]) {
           savedStars[lvId] = stars;
-          try { localStorage.setItem('fb_abyss_stars_v2', JSON.stringify(savedStars)); } catch (_) {}
+          try { localStorage.setItem(starsKey, JSON.stringify(savedStars)); } catch (_) {}
         }
 
         document.getElementById('resIcon').textContent = '⚰️';
@@ -4045,7 +4095,7 @@
         ctx.restore();
 
         // Visual prompt above spilled corpse so players know they can pick it up!
-        if (!corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
+        if (!steady && !corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
           ctx.fillStyle = 'rgba(15, 18, 25, 0.85)';
           ctx.fillRect(n[2].x - 38, n[2].y - 36, 76, 18);
           ctx.fillStyle = '#4ade80';
@@ -4161,8 +4211,12 @@
         let handX, handY;
         if (b.holding) {
           const g = getCoffinGripWorld(b.id);
+          if (steady) {
+            const inner = getCoffinGripWorld(b.id, 23, 12);
+            drawArm(inner.x, inner.y, dir);
+          }
           handX = g.x;
-          handY = g.y + 5;
+          handY = steady ? g.y : g.y + 5;
         } else if (b.carryCorpse) {
           handX = shoulderX + dir * 18;
           handY = shoulderY + 16;
@@ -4171,19 +4225,23 @@
           handY = hipY + 8;
         }
 
-        const elbow = solveTwoBoneIK(shoulderX, shoulderY + 5, handX, handY, 22, 22, -dir);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(shoulderX, shoulderY + 5);
-        ctx.lineTo(elbow.ex, elbow.ey);
-        ctx.lineTo(handX, handY);
-        ctx.strokeStyle = '#080808'; ctx.lineWidth = 8; ctx.stroke();
-        ctx.strokeStyle = '#777'; ctx.lineWidth = 0.9; ctx.stroke();
-        ctx.fillStyle = '#f2f2f2'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.ellipse(handX, handY, 5.5, 3.8, -dir * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = '#777'; ctx.lineWidth = 0.6;
-        ctx.beginPath(); ctx.moveTo(handX - 2, handY - 1); ctx.lineTo(handX - 1, handY + 2);
-        ctx.moveTo(handX + 1, handY - 1); ctx.lineTo(handX + 2, handY + 2); ctx.stroke();
+        drawArm(handX, handY, -dir);
+
+        function drawArm(handX, handY, bend) {
+          const elbow = solveTwoBoneIK(shoulderX, shoulderY + 5, handX, handY, 22, 22, bend);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(shoulderX, shoulderY + 5);
+          ctx.lineTo(elbow.ex, elbow.ey);
+          ctx.lineTo(handX, handY);
+          ctx.strokeStyle = '#080808'; ctx.lineWidth = 8; ctx.stroke();
+          ctx.strokeStyle = '#777'; ctx.lineWidth = 0.9; ctx.stroke();
+          ctx.fillStyle = '#f2f2f2'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.ellipse(handX, handY, 5.5, 3.8, -dir * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#777'; ctx.lineWidth = 0.6;
+          ctx.beginPath(); ctx.moveTo(handX - 2, handY - 1); ctx.lineTo(handX - 1, handY + 2);
+          ctx.moveTo(handX + 1, handY - 1); ctx.lineTo(handX + 2, handY + 2); ctx.stroke();
+        }
 
         ctx.fillStyle = '#f4f4f4'; ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
         ctx.font = 'bold 10px sans-serif';
@@ -4399,11 +4457,11 @@
         try { sessionStorage.setItem(`midnight-room-${role}-${room}`, online.token); } catch (_) {}
         clearInputs();
         document.body.classList.add(role === 'host' ? 'online-host' : 'online-guest');
-        document.getElementById('desktopHint').textContent = `联机 ${role === 'host' ? 'P1 后方' : 'P2 前方'}：WASD / 方向键移动、蹲下；空格跳跃；F 拾放`;
+        document.getElementById('desktopHint').textContent = `联机 ${role === 'host' ? 'P1 后方' : 'P2 前方'}：WASD / 方向键移动、蹲下；空格跳跃${steady ? " · 稳抬版" : "；F 拾放"}`;
         document.getElementById('btnLeaveRoom').classList.remove('hidden');
         document.getElementById('inviteBox').classList[role === 'host' ? 'remove' : 'add']('hidden');
         const invite = new URL(window.location.href);
-        invite.search = '';
+        invite.search = steady ? '?mode=steady' : '';
         invite.searchParams.set('room', room);
         document.getElementById('roomLink').value = invite.toString();
         if (window.history) window.history.replaceState(null, '', invite.toString());
@@ -4412,7 +4470,7 @@
         if (role === 'host' && gameState === 'menu') {
           try {
             const saved = JSON.parse(sessionStorage.getItem(`midnight-state-${room}`) || 'null');
-            if (saved && Number.isInteger(saved.epoch) && Number.isInteger(saved.level) && saved.level >= 0 && saved.level < LEVEL_DEFS.length &&
+            if (saved && !!saved.steady === steady && Number.isInteger(saved.epoch) && Number.isInteger(saved.level) && saved.level >= 0 && saved.level < LEVEL_DEFS.length &&
                 saved.p1 && saved.p2 && saved.coffin && saved.corpse && saved.timers &&
                 ['crumbles', 'seesaws', 'bridges', 'lifts', 'checkpoints', 'boulders'].every((key) => Array.isArray(saved[key]))) {
               loadLevel(saved.level, true);
@@ -4505,7 +4563,7 @@
 
       function onlineSnapshot() {
         return {
-          epoch: online.epoch, level: curLvIdx, gameState, p1, p2, coffin,
+          epoch: online.epoch, level: curLvIdx, steady, gameState, p1, p2, coffin,
           corpse: { ...corpse, carriedBy: corpse.carriedBy ? corpse.carriedBy.id : null },
           crumbles: crumbles.map((c) => ({ state: c.state, dy: c.dy, timer: c.timer, vy: c.vy })),
           seesaws: seesaws.map((s) => ({ angle: s.angle, angVel: s.angVel })),
@@ -4521,6 +4579,12 @@
       }
 
       function receiveOnlineState(state) {
+        if (!!state.steady !== steady) {
+          closeOnline();
+          document.getElementById('roomModal').classList.remove('hidden');
+          document.getElementById('roomStatus').textContent = '玩法不同，请直接打开房主分享的完整邀请链接。';
+          return;
+        }
         if (!Number.isInteger(state.level) || state.level < 0 || state.level >= LEVEL_DEFS.length ||
             !Number.isInteger(state.epoch) || !state.p1 || !state.p2 || !state.coffin || !state.corpse ||
             !Array.isArray(state.corpse.nodes) || !Array.isArray(state.crumbles) || !Array.isArray(state.seesaws) ||
@@ -4665,6 +4729,7 @@
       }
 
       function onlineControl(action, down) {
+        if (steady && action === 'Act') return;
         const prefix = online.role === 'host' ? 'p1' : 'p2';
         if (['Left', 'Right', 'Up', 'Down'].includes(action)) {
           input[prefix + action] = down && onlineCanPlay();
@@ -4858,25 +4923,29 @@
       let accum = 0;
       const FIXED_DT = 1 / 60;
 
-      function mainLoop(ts) {
-        if (!lastTs) lastTs = ts;
-        const frameDt = Math.min(0.05, (ts - lastTs) / 1000);
-        lastTs = ts;
-        timeTotal += frameDt;
-
-        accum += frameDt;
+      function advanceFrame(frameDt) {
+        // Keep each physics step intact so jump range and platform timing stay in sync.
+        accum += frameDt * pace;
         while (accum >= FIXED_DT) {
           stepPhysics(FIXED_DT);
           accum -= FIXED_DT;
         }
 
         updateOnline(frameDt);
+      }
+
+      function mainLoop(ts) {
+        if (!lastTs) lastTs = ts;
+        const frameDt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        timeTotal += frameDt;
+        advanceFrame(frameDt);
         render();
         requestAnimationFrame(mainLoop);
       }
 
       window.render_game_to_text = () => JSON.stringify({
-        mode: online.role ? 'online' : 'local', role: online.role, connected: online.connected,
+        steady, mode: online.role ? 'online' : 'local', role: online.role, connected: online.connected,
         peer: online.peer, ready: online.role ? onlineCanPlay() : true, gameState, level: curLvIdx + 1,
         p1: p1 && { x: p1.x, y: p1.y, holding: p1.holding },
         p2: p2 && { x: p2.x, y: p2.y, holding: p2.holding },
@@ -4887,7 +4956,7 @@
       });
       window.advanceTime = (ms) => {
         const count = Math.max(1, Math.ceil(ms / (FIXED_DT * 1000)));
-        for (let i = 0; i < count; i++) { stepPhysics(FIXED_DT); updateOnline(FIXED_DT); }
+        for (let i = 0; i < count; i++) advanceFrame(FIXED_DT);
         render();
       };
 
