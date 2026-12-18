@@ -48,6 +48,7 @@ const MidnightLevels = (() => {
   BIOMES.steps = { ...BIOMES.town, id: 'steps', name: '钟楼阶梯', accent: '#d9b189' };
   BIOMES.river = { ...BIOMES.mud, id: 'river', name: '月下河道', skyTop: '#071514', skyBot: '#1c302e', accent: '#8fc4bb' };
 
+  BIOMES.mix = { ...BIOMES.town, id: 'mix', name: '午夜混搭挑战', accent: '#d7bd8c' };
   const DIFF_TIERS = {
     1: { label: '入门', color: '#4ade80', bg: 'rgba(20, 83, 45, 0.55)' },
     2: { label: '普通', color: '#a3e635', bg: 'rgba(63, 98, 18, 0.55)' },
@@ -99,7 +100,23 @@ const MidnightLevels = (() => {
     { id: 26, diff: 3, name: '月下渡河', biome: 'river', wind: 0, boulders: 0,
       desc: '浅滩有顺水也有逆水，顺流别冲太快，逆流一起发力。干地上有引魂灯。',
       route: [['ford', 480, 30, 68], ['checkpoint'], ['ford', 580, 43, -94],
-        ['flat', 240], ['checkpoint'], ['ford', 650, 51, 90], ['flat', 260]] }
+        ['flat', 240], ['checkpoint'], ['ford', 650, 51, 90], ['flat', 260]] },
+    { id: 27, diff: 2, name: '雾桥接力', biome: 'mix', wind: 0, boulders: 0,
+      desc: '涉浅水、过晃桥再下石阶。桥上别急着甩开搭档。',
+      route: [['ford', 280, 28, 58], ['bridge', 355], ['checkpoint'], ['stairs', 6, -11],
+        ['bridge', 290], ['stairs', 5, 12], ['flat', 200]] },
+    { id: 28, diff: 3, name: '钟塔同升', biome: 'mix', wind: 0, boulders: 0,
+      desc: '两人都踏上升降台才会启动，等到位再一起离开。中途有矮拱和石阶。',
+      route: [['elevator', 320, -32], ['checkpoint'], ['arch'], ['stairs', 4, 11],
+        ['elevator', 350, 32], ['checkpoint'], ['flat', 190]] },
+    { id: 29, diff: 3, name: '双灯闸门', biome: 'mix', wind: 0, boulders: 0,
+      desc: '两个人各踩一块踏板，同一时间站稳，才会打开闸门。',
+      route: [['duet'], ['stairs', 6, 11], ['checkpoint'], ['ford', 320, 32, -69],
+        ['duet'], ['checkpoint'], ['arch'], ['flat', 160]] },
+    { id: 30, diff: 4, name: '午夜大杂烩', biome: 'mix', wind: 0, boulders: 0,
+      desc: '两人开闸后过逆流、走晃桥、钻矮拱，再乘台撤离。',
+      route: [['stairs', 4, -12], ['duet'], ['checkpoint'], ['ford', 400, 42, -80], ['bridge', 350],
+        ['checkpoint'], ['arch'], ['elevator', 340, -32], ['flat', 270], ['stairs', 7, 12]] }
   ];
   return { BIOMES, DIFF_TIERS, LEVEL_DEFS };
 })();

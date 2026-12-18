@@ -155,7 +155,7 @@
 
   // World geometry & entities
   let spans = [];        // Array of terrain spans: [{ pts: [{x, y, surf}] }]
-  let rivers = [];
+  let rivers = [], duetGates = [];
   let contactEvent = null, contactSeq = 0, remoteContact = -1, contactCd = 0;
   const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let gaps = [];         // Array of abyss gaps: [{ x1, x2 }]
@@ -346,7 +346,7 @@
     const rng = makeRNG(lv.id * 97331 + 1337);
     spans = [];
     gaps = [];
-    rivers = []; contactEvent = null; remoteContact = -1; contactCd = 0;
+    rivers = []; duetGates = []; contactEvent = null; remoteContact = -1; contactCd = 0;
     crumbles = [];
     seesaws = [];
     bridges = [];
@@ -428,6 +428,21 @@
           addSeg(cx + n, bankY + rise, 'river');
           addSeg(cx + entry, bankY, 'river');
           addSeg(cx + 175, bankY);
+        } else if (kind === 'bridge') {
+          const from = cx, shore = cy;
+          endSpanAndGap(n);
+          bridges.push({ x1: from - 7, y1: shore, x2: cx + 7, y2: cy, sag: 13, sway: 0, swayVel: 0 });
+          addSeg(cx + 190, cy);
+        } else if (kind === 'elevator') {
+          const from = cx, shore = cy;
+          endSpanAndGap(n, rise);
+          const baseY = (shore + cy) / 2, amp = Math.abs(rise) / 2;
+          lifts.push({ x1: from - 5, x2: cx + 5, baseY, amp,
+            y: shore, prevY: shore, banks: [shore, cy], ride: 0 });
+          addSeg(cx + 270, cy);
+        } else if (kind === 'duet') {
+          duetGates.push({ left: cx + 112, right: cx + 243, x: cx + 400, y: cy, charge: 0, opened: false, light: 0 });
+          addSeg(cx + 550, cy);
         } else if (kind === 'flat') addSeg(cx + n, cy);
       }
     }
@@ -878,6 +893,10 @@
     clearInputs();
     respawnsCount++;
     spawnActorsAt(activeCp.x, activeCp.y);
+    for (const g of duetGates) { if (!g.opened) { g.charge = 0; g.light = 0; } }
+    for (const l of lifts) {
+      if (l.banks && activeCp.x < l.x1) { l.ride = 0; l.y = l.prevY = l.banks[0]; }
+    }
     gameState = 'playing';
     if (steady) updateRecoveryHint();
     document.getElementById('resultModal').classList.add('hidden');
@@ -1030,6 +1049,33 @@
     triggerFail('dismembered', title, sub);
   }
 
+  function stepDuetGates(dt) {
+    for (const gate of duetGates) {
+      if (gate.opened) continue;
+      const on = (p, x) => p.grounded && Math.abs(p.y - gate.y) < 10 && Math.abs(p.x - x) < 34;
+      gate.light = Number(on(p1, gate.left) || on(p2, gate.left)) + 2 * Number(on(p1, gate.right) || on(p2, gate.right));
+      gate.charge = gate.light === 3 ? gate.charge + dt : 0;
+      if (gate.charge >= 0.28) {
+        gate.opened = true;
+        audio.playCheckpointBell();
+        showToast('双灯亮起 · 闸门已开', 'cp-toast');
+      }
+    }
+  }
+
+  function clampAtDuetGate(actor, previousX, halfWidth) {
+    for (const gate of duetGates) {
+      if (gate.opened || Math.abs(actor.y - gate.y) > 245) continue;
+      const limit = gate.x - halfWidth;
+      if (previousX <= limit + 0.01 && actor.x > limit) {
+        const speed = actor.vx;
+        actor.x = limit;
+        actor.vx = actor === coffin ? -Math.max(0, speed) * 0.2 : 0;
+        if (speed > 35) reportContact(gate.x, Math.min(actor.y, gate.y - 22), 'stone', speed / 430);
+      }
+    }
+  }
+
   function updateBearer(b, left, right, up, down, jumpBufKey, dt, lv) {
     if (b.bonkCd > 0) b.bonkCd -= dt;
 
@@ -1104,9 +1150,10 @@
     b.vy = Math.min(b.vy, 980);
 
     // Integrate position
-    const prevY = b.y;
+    const prevY = b.y, prevX = b.x;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
+    clampAtDuetGate(b, prevX, 13);
     const entered = !river && riverAt(b.x, b.y);
     if (entered) reportContact(b.x, entered.y, 'splash', 0.35);
 
@@ -1323,9 +1370,11 @@
       coffin.vx = lerp(coffin.vx, previousWater.current * 0.7, Math.min(1, dt * 3));
       coffin.vy *= Math.pow(0.72, dt * 60);
     }
+    const prevCoffinX = coffin.x;
     coffin.x += coffin.vx * dt;
     coffin.y += coffin.vy * dt;
     coffin.angle += coffin.angVel * dt;
+    clampAtDuetGate(coffin, prevCoffinX, COFFIN_HALF);
     const coffinEntry = !previousWater && riverAt(coffin.x, coffin.y + 14);
     if (coffinEntry) reportContact(coffin.x, coffinEntry.y, 'splash', 0.7);
 
@@ -1599,6 +1648,27 @@
     }
   }
 
+  function updateAlert() {
+    if (!p1 || !p2) return;
+    const alertEl = document.getElementById('alertBanner');
+    if (Math.abs(windForce) > 0.65) {
+      alertEl.style.display = 'block';
+      alertEl.textContent = windForce < 0 ? '💨 逆向峡谷强阵风来袭！压低身位稳住遗体！' : '💨 顺向强阵风推动！小心冲入前方断崖！';
+    } else if (!steady && corpse && !corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
+      alertEl.style.display = 'block';
+      alertEl.textContent = '😱 遗体掉出棺外！按 F(P1) 或 K(P2) 放手并抱起遗体放回棺中！';
+    } else {
+      const current = riverAt(p1.x, p1.y) || riverAt(p2.x, p2.y);
+      const gate = duetGates.find(g => !g.opened && p2.x > g.left - 190 && p1.x < g.x);
+      const elevator = lifts.find(l => l.banks && (Math.abs(p2.x - l.x1) < 100 || Math.abs(p1.x - l.x2) < 95));
+      const text = gate ? '双灯闸门 · 两人各站一块踏板，等双灯亮起' :
+        current ? (current.current > 0 ? '顺流 → 两人慢一点，别冲散' : '逆流 ← 一起用力，等搭档跟上') :
+        elevator ? '升降台 · 两人都上台，等靠岸再走' : '';
+      alertEl.style.display = text ? 'block' : 'none';
+      if (text) alertEl.textContent = text;
+    }
+  }
+
   function stepPhysics(dt) {
     if (online.role && (online.role === 'guest' || !onlineCanPlay())) return;
     if (gameState !== 'playing' || !gameSurfaceOpen()) return;
@@ -1636,18 +1706,7 @@
         audio.playThunder();
       }
     }
-    const alertEl = document.getElementById('alertBanner');
-    if (Math.abs(windForce) > 0.65) {
-      alertEl.style.display = 'block';
-      alertEl.textContent = windForce < 0 ? '💨 逆向峡谷强阵风来袭！压低身位稳住遗体！' : '💨 顺向强阵风推动！小心冲入前方断崖！';
-    } else if (!steady && corpse && !corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
-      alertEl.style.display = 'block';
-      alertEl.textContent = '😱 遗体掉出棺外！按 F(P1) 或 K(P2) 放手并抱起遗体放回棺中！';
-    } else {
-      const current = riverAt(p1.x, p1.y) || riverAt(p2.x, p2.y);
-      alertEl.style.display = current ? 'block' : 'none';
-      if (current) alertEl.textContent = current.current > 0 ? '顺流 → 两人慢一点，别冲散' : '逆流 ← 一起用力，等搭档跟上';
-    }
+    updateAlert();
 
     // 2. Interactive Platforms: Seesaws, Bridges, Lifts, Crumbling Ledges
     for (let i = 0; i < seesaws.length; i++) {
@@ -1666,8 +1725,16 @@
     for (let i = 0; i < lifts.length; i++) {
       const l = lifts[i];
       l.prevY = l.y;
-      l.phase += l.speed * sdt;
-      l.y = l.baseY + Math.sin(l.phase) * l.amp;
+      if (l.banks) {
+        const aboard = (b) => b.grounded && b.x > l.x1 + 17 && b.x < l.x2 - 13 && Math.abs(b.y - l.y) < 12;
+        if (l.ride > 0 || (aboard(p1) && aboard(p2))) {
+          l.ride = Math.min(1, l.ride + sdt / 1.1);
+          l.y = lerp(l.banks[0], l.banks[1], l.ride * l.ride * (3 - 2 * l.ride));
+        }
+      } else {
+        l.phase += l.speed * sdt;
+        l.y = l.baseY + Math.sin(l.phase) * l.amp;
+      }
     }
 
     const crumbleFuse = Math.max(0.82, 1.62 - lv.diff * 0.13);
@@ -1758,6 +1825,7 @@
         triggerFail('abyss', '同伴坠落！', '两人分别在断崖边起跳，保持棺材平稳。');
       }
     }
+    stepDuetGates(sdt);
     updateCoffin(sdt);
     updateCorpse(sdt);
 
@@ -2942,6 +3010,29 @@
     ctx.restore();
   }
 
+  function drawDuetGates() {
+    for (const g of duetGates) {
+      if (g.x < cam.x - 40 || g.left > cam.x + W / camScale + 40) continue;
+      ctx.save();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = g.opened ? '#9cbc99' : '#c39765';
+      ctx.beginPath(); ctx.moveTo(g.x - 12, g.y); ctx.lineTo(g.x - 12, g.y - 184);
+      ctx.lineTo(g.x + 12, g.y - 184); ctx.lineTo(g.x + 12, g.y); ctx.stroke();
+      if (!g.opened) {
+        ctx.fillStyle = 'rgba(31,25,23,0.91)'; ctx.fillRect(g.x - 10, g.y - 168, 20, 166);
+        ctx.strokeStyle = '#bd925f'; ctx.strokeRect(g.x - 9, g.y - 167, 18, 165);
+      }
+      for (const [i, x] of [g.left, g.right].entries()) {
+        const lit = g.opened || (g.light & (1 << i));
+        ctx.fillStyle = lit ? '#cff2ac' : '#e9bb73'; ctx.fillRect(x - 28, g.y - 6, 56, 6);
+        ctx.fillStyle = lit ? '#b7e4a0' : '#f5d4a4';
+        ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('踏板 ' + (i + 1), x, g.y - 14);
+      }
+      ctx.restore();
+    }
+  }
+
   function drawRiverWater() {
     const viewL = cam.x - 30, viewR = cam.x + W / camScale + 30;
     for (const r of rivers) {
@@ -2993,6 +3084,7 @@
     drawStreetDetails();
     drawTerrainAndHazards(biome);
     drawRiverWater();
+    drawDuetGates();
     drawArchwaysBackAndFront('back');
     drawCheckpoints();
     drawMausoleumGate();
@@ -3297,8 +3389,9 @@
       crumbles: crumbles.map((c) => ({ state: c.state, dy: c.dy, timer: c.timer, vy: c.vy })),
       seesaws: seesaws.map((s) => ({ angle: s.angle, angVel: s.angVel })),
       bridges: bridges.map((b) => ({ sway: b.sway, swayVel: b.swayVel })),
-      lifts: lifts.map((l) => ({ y: l.y, prevY: l.prevY })),
+      lifts: lifts.map((l) => ({ y: l.y, prevY: l.prevY, ...(l.banks ? { ride: l.ride } : {}) })),
       checkpoints: checkpoints.map((c) => c.lit), boulders,
+      ...(duetGates.length ? { duet: duetGates.map(g => [g.opened, g.light]) } : {}),
       activeCp, pendingFail, levelElapsed, respawnsCount, spillCount, windForce,
       timers: { timeTotal, spawnGrace, slowMoTimer, windGustTimer, boulderTimer, creakCd },
       audio: online.audioState, contact: contactEvent,
@@ -3347,6 +3440,12 @@
     for (const [local, remote] of [[crumbles, state.crumbles], [seesaws, state.seesaws], [bridges, state.bridges], [lifts, state.lifts]]) {
       remote.forEach((item, i) => { if (local[i]) merge(local[i], item); });
     }
+    if (Array.isArray(state.duet)) state.duet.slice(0, duetGates.length).forEach((v, i) => {
+      if (Array.isArray(v)) {
+        duetGates[i].opened = v[0] === true;
+        duetGates[i].light = (Number(v[1]) || 0) & 3;
+      }
+    });
     state.checkpoints.forEach((lit, i) => { if (checkpoints[i]) checkpoints[i].lit = !!lit; });
     if (boulders.length !== state.boulders.length) boulders = state.boulders.map((item) => ({ ...item }));
     else state.boulders.forEach((item, i) => merge(boulders[i], item));
@@ -3411,6 +3510,7 @@
         const audioState = online.target.audio;
         if (audioState) audio.update(dt, { ...audioState, active: onlineCanPlay() && gameState === 'playing' });
         updateHud(audioState?.tension ?? 0.1);
+        updateAlert();
       }
     }
   }
@@ -3424,7 +3524,8 @@
       { id: 'storm', chapter: '第三域' },
       { id: 'town', chapter: '第四域 · 终章' },
       { id: 'steps', chapter: '追加关 · 石阶' },
-      { id: 'river', chapter: '追加关 · 河流' }
+      { id: 'river', chapter: '追加关 · 河流' },
+      { id: 'mix', chapter: '追加关 · 混搭' }
     ];
     regionOrder.forEach(({ id: bId, chapter }) => {
       const b = BIOMES[bId];

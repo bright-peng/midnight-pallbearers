@@ -79,7 +79,7 @@ const probe = `
         recoveryHint: updateRecoveryHint,
         input,
         levelCount: LEVEL_DEFS.length,
-        course: () => ({ spans, rivers, archways, finishX, checkpoints }),
+        course: () => ({ spans, rivers, archways, finishX, checkpoints, bridges, lifts, duetGates }),
         contact: () => contactEvent,
         reportContact,
         state: () => ({ gameState, p1, p2, coffin, corpse, pendingFail, levelElapsed, camScale, portraitBlocked, W, cam })
@@ -391,7 +391,7 @@ console.log('稳抬版速度、握持、错峰跳跃、反向制动、落地收�
 
 
 // Run both added courses start-to-exit with synchronized controls (no warp / forced win).
-assert.equal(game.levelCount, 26);
+assert.equal(game.levelCount, 30);
 for (const client of [game, linked]) {
   for (const idx of [24, 25]) {
     client.start(idx);
@@ -419,3 +419,30 @@ for (const client of [game, linked]) {
   }
 }
 console.log('新增 25/26 关：两种模式完整通关、引魂灯、顺逆流与真实溅水：通过');
+
+// New mechanics remain optional for the earlier 26 routes.
+game.start(25);
+assert.equal(game.course().duetGates.length, 0);
+assert.equal(game.course().lifts.filter(l => l.banks).length, 0);
+for (const client of [game, linked]) {
+  for (const idx of [26, 27, 28, 29]) {
+    client.start(idx);
+    const course = client.course();
+    for (let frame = 0; frame < 12000 && client.state().gameState === 'playing'; frame++) {
+      const { p1, p2 } = client.state();
+      const arch = course.archways.find(a => p2.x > a.x - 240 && p1.x < a.x + 120);
+      const gate = course.duetGates.find(g => !g.opened && p2.x > g.right - 70 && p1.x < g.x);
+      const elevator = course.lifts.find(l => l.banks && l.ride < 1 && p1.x > l.x1 + 23 && p2.x < l.x2 + 25);
+      const atPlates = gate && (p1.x + p2.x) / 2 >= (gate.left + gate.right) / 2 - 14;
+      client.input.p1Right = client.input.p2Right = !atPlates && !elevator;
+      client.input.p1Down = client.input.p2Down = !!arch || !!gate;
+      client.frame(1 / 60);
+    }
+    const st = client.state();
+    assert.equal(st.gameState, 'won', JSON.stringify({ idx, x: [st.p1.x,st.p2.x], health: st.corpse.integrity, failure: st.pendingFail, gates: course.duetGates, lift: course.lifts.map(l => l.ride) }));
+    assert(course.checkpoints.every(c => c.lit));
+    assert(course.duetGates.every(g => g.opened));
+    assert(course.lifts.every(l => !l.banks || l.ride === 1));
+  }
+}
+console.log('第 27–30 关：两种玩法完整通关，自动升降台、双踏板和引魂灯：通过');

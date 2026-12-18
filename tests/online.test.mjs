@@ -54,7 +54,7 @@ function makeClient(storage = new Map(), search = '') {
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     localStorage: { getItem: () => null, setItem() {} }, requestAnimationFrame() {}, setTimeout() {}, clearTimeout() {}, setInterval() {}, console,
   };
-  const probe = `window.__onlineTest = { connectRoom, online, onlineCanPlay, step: stepPhysics, update: updateOnline, loadLevel, input, reportContact, contacts: () => particles.filter(p => p.kind === "contact").length, state: () => ({ p1, p2, coffin, corpse, gameState, curLvIdx, levelElapsed }) };\n`;
+  const probe = `window.__onlineTest = { connectRoom, online, onlineCanPlay, step: stepPhysics, update: updateOnline, loadLevel, input, reportContact, duet: () => duetGates, gateStep: stepDuetGates, contacts: () => particles.filter(p => p.kind === "contact").length, state: () => ({ p1, p2, coffin, corpse, gameState, curLvIdx, levelElapsed }) };\n`;
   runGameScripts(sandbox, probe);
   window.onload();
   const key = (code, down = true) => {
@@ -170,3 +170,20 @@ assert.equal(slowGuest.game.contacts(), 1, '客端应显示一次水花，而不
 tickOnline(24);
 assert.equal(slowGuest.game.contacts(), 0, '水花结束后重复的状态不应重播');
 console.log('追加关联机选关、客端水花单次触发：通过');
+
+slowHost.game.loadLevel(28);
+tickOnline(12);
+assert.equal(slowGuest.game.state().curLvIdx, 28);
+const gate = slowHost.game.duet()[0];
+const bearers = slowHost.game.state();
+Object.assign(bearers.p1, { x: gate.left, y: gate.y, grounded: true });
+slowHost.game.gateStep(0.6);
+assert.equal(gate.opened, false, 'one footplate is not enough');
+Object.assign(bearers.p2, { x: gate.right, y: gate.y, grounded: true });
+slowHost.game.gateStep(0.12);
+assert.equal(gate.opened, false, 'both players must hold long enough');
+slowHost.game.gateStep(0.18);
+assert.equal(gate.opened, true);
+tickOnline(12);
+assert.equal(slowGuest.game.duet()[0].opened, true, 'host gate must open for guest too');
+console.log('双踏板需要两人，开门状态在两端一致：通过');
