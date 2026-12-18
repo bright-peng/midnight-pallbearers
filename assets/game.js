@@ -15,7 +15,7 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const hypot = (x, y) => Math.sqrt(x * x + y * y);
 
-  // Deterministic PRNG (Mulberry32) so each of the 24 levels is identical every play
+  // Deterministic PRNG (Mulberry32) so each generated level is identical every play
   function makeRNG(seed) {
     let s = seed >>> 0;
     return function () {
@@ -36,7 +36,7 @@
   });
 
   // =====================================================================
-  // 2. PROCEDURAL DARK VICTORIAN TEXTURES, BIOMES & 24 MASSIVE LEVELS
+  // 2. PROCEDURAL DARK VICTORIAN TEXTURES, BIOMES & LEVEL DEFINITIONS
   // =====================================================================
   const Tex = {};
 
@@ -155,6 +155,9 @@
 
   // World geometry & entities
   let spans = [];        // Array of terrain spans: [{ pts: [{x, y, surf}] }]
+  let rivers = [];
+  let contactEvent = null, contactSeq = 0, remoteContact = -1, contactCd = 0;
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let gaps = [];         // Array of abyss gaps: [{ x1, x2 }]
   let crumbles = [];     // Crumbling ledges
   let seesaws = [];      // Abyss seesaw planks
@@ -291,6 +294,26 @@
     }
   }
 
+  function riverAt(x, y) {
+    return rivers.find((r) => x >= r.x1 && x <= r.x2 && y >= r.y);
+  }
+
+  function showContact(hit) {
+    const wet = hit.kind === 'splash';
+    spawnDust(hit.x, hit.y, 5 + Math.round(hit.power * 12), wet ? '#9cd4d0' : '#d5b48f');
+    particles.push({ x: hit.x, y: hit.y, vx: 0, vy: 0, r: 4, life: 0.28, maxLife: 0.28, kind: 'contact', color: wet ? '#bce5e0' : '#f2dbac' });
+    if (!motionQuery?.matches) shakeAmp = Math.max(shakeAmp, (wet ? 2 : 6) * hit.power);
+  }
+
+  function reportContact(x, y, kind, power) {
+    if (contactCd > 0) return;
+    contactCd = 0.15;
+    contactEvent = { id: ++contactSeq, x, y, kind, power: clamp(power, 0.18, 1) };
+    showContact(contactEvent);
+    if (kind === 'splash') audio.playSplash(contactEvent.power);
+    else audio.playThud(contactEvent.power);
+  }
+
   function spawnBloodBurst(x, y, count = 22) {
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
@@ -323,6 +346,7 @@
     const rng = makeRNG(lv.id * 97331 + 1337);
     spans = [];
     gaps = [];
+    rivers = []; contactEvent = null; remoteContact = -1; contactCd = 0;
     crumbles = [];
     seesaws = [];
     bridges = [];
@@ -383,7 +407,32 @@
     let cpCount = 0;
     let lastType = '';
 
-    while (cx < lv.len) {
+    if (lv.route) {
+      for (const [kind, n, rise, current] of lv.route) {
+        if (kind === 'stairs') {
+          for (let i = 0; i < n; i++) {
+            addSeg(cx + 40, cy);
+            addSeg(cx + 5, cy + rise);
+          }
+          addSeg(cx + 126, cy);
+        } else if (kind === 'checkpoint') {
+          addSeg(cx + 280, cy);
+          checkpoints.push({ x: cx - 140, y: cy, lit: false, idx: ++cpCount });
+        } else if (kind === 'arch') {
+          addSeg(cx + 350, cy);
+          archways.push({ x: cx - 175, y: cy, halfW: 58, clearance: 94, hasCrow: false });
+        } else if (kind === 'ford') {
+          const bankY = cy, entry = 110;
+          rivers.push({ x1: cx + 18, x2: cx + n + 2 * entry - 18, y: bankY + 7, depth: rise, current });
+          addSeg(cx + entry, bankY + rise, 'river');
+          addSeg(cx + n, bankY + rise, 'river');
+          addSeg(cx + entry, bankY, 'river');
+          addSeg(cx + 175, bankY);
+        } else if (kind === 'flat') addSeg(cx + n, cy);
+      }
+    }
+
+    while (!lv.route && cx < lv.len) {
       // Place Lantern Checkpoint every ~2,300–2,750px (or ~2,850–3,350px in Regional Boss Finales)
       if (cx >= nextCpX && cx < lv.len - 950) {
         addSeg(cx + 300, cy, baseSurf);
@@ -1006,6 +1055,7 @@
 
     const maxSpeed = (b.crouch > 0.35 ? 112 : (b.carryCorpse ? 155 : 210));
     const isMud = b.grounded && b.surf === 'mud';
+    const river = riverAt(b.x, b.y);
     const accel = b.grounded ? (isMud ? 460 : 1450) : 720;
     const targetVx = dir * maxSpeed + (b.grounded ? 0 : windForce * 65);
 
@@ -1016,6 +1066,13 @@
       if (Math.abs(b.vx) <= friction * dt) b.vx = 0;
       else b.vx -= Math.sign(b.vx) * friction * dt;
       if (isMud) b.vx += windForce * 28 * dt;
+    }
+
+    // A current changes ground speed only while the legs are in the shallows.
+    if (river) {
+      const lean = b.crouch > 0.4 ? 0.68 : 1;
+      const target = b.grounded ? dir * maxSpeed * 0.74 + river.current * lean : b.vx * 0.7 + river.current * 0.38;
+      b.vx = lerp(b.vx, target, Math.min(1, dt * (b.grounded ? 11 : 5)));
     }
 
     // Wind push when airborne or strong storm
@@ -1050,6 +1107,8 @@
     const prevY = b.y;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
+    const entered = !river && riverAt(b.x, b.y);
+    if (entered) reportContact(b.x, entered.y, 'splash', 0.35);
 
     // Keep within left boundary
     if (b.x < -120) { b.x = -120; b.vx = Math.max(0, b.vx); }
@@ -1079,7 +1138,7 @@
     // Ground collision & smooth slope following
     const g = sampleGround(b.x, prevY, false);
     if (g && b.jumpLock <= 0 && b.vy >= 0 && b.y >= g.y - 4 && prevY <= g.y + 24) {
-      const wasAir = !b.grounded;
+      const wasAir = !b.grounded, landingV = b.vy;
       b.y = g.y + g.liftDy;
       b.vy = 0;
       b.grounded = true;
@@ -1096,8 +1155,13 @@
       }
 
       if (wasAir) {
-        audio.playLand();
-        spawnDust(b.x, b.y, 7, g.surf === 'mud' ? '#4a3723' : '#9c9588');
+        const water = riverAt(b.x, b.y);
+        if (water) reportContact(b.x, water.y, 'splash', landingV / 450);
+        else if (landingV > 245) reportContact(b.x, b.y, 'stone', landingV / 680);
+        else {
+          audio.playLand();
+          spawnDust(b.x, b.y, 7, g.surf === 'mud' ? '#4a3723' : '#9c9588');
+        }
       }
 
       // Trigger interactive ground platforms
@@ -1133,7 +1197,7 @@
           if (b.bonkCd <= 0) {
             b.bonkCd = 0.45;
             audio.playArchBonk();
-            shakeAmp = Math.max(shakeAmp, 5);
+            reportContact(clamp(coffin.x, ar.x - ar.halfW, ar.x + ar.halfW), ceilY, 'stone', 0.68);
             showToast(`⚠️ 拱门铁刺太低！P${b.id} 请按住 ${b.id === 1 ? 'S' : '↓'} 蹲下通过！`, 'gore-toast');
           }
           if (b.x < ar.x) {
@@ -1254,9 +1318,16 @@
     coffin.vy *= Math.pow(0.92, dt * 60 * 0.12);
     coffin.angVel *= Math.pow(0.86, dt * 60 * 0.18);
 
+    const previousWater = riverAt(coffin.x, coffin.y + 14);
+    if (previousWater) {
+      coffin.vx = lerp(coffin.vx, previousWater.current * 0.7, Math.min(1, dt * 3));
+      coffin.vy *= Math.pow(0.72, dt * 60);
+    }
     coffin.x += coffin.vx * dt;
     coffin.y += coffin.vy * dt;
     coffin.angle += coffin.angVel * dt;
+    const coffinEntry = !previousWater && riverAt(coffin.x, coffin.y + 14);
+    if (coffinEntry) reportContact(coffin.x, coffinEntry.y, 'splash', 0.7);
 
     // Ground collision for both bottom corners of the coffin (lets 1-hand drop slam onto ground!)
     const corners = [
@@ -1274,9 +1345,8 @@
         const pen = wy - cg.y;
         const impactV = coffin.vy + coffin.angVel * (wx - coffin.x);
         if (impactV > 130) {
-          audio.playThud(clamp(impactV / 420, 0.2, 1));
-          spawnDust(wx, cg.y, 6);
-          shakeAmp = Math.max(shakeAmp, Math.min(8, impactV * 0.015));
+          const water = riverAt(wx, wy);
+          reportContact(wx, water?.y ?? cg.y, water ? 'splash' : 'stone', impactV / 420);
         }
         coffin.y -= pen * 0.72;
         if (coffin.vy > 0) coffin.vy *= -0.18;
@@ -1507,6 +1577,28 @@
     pendingFail = null;
   }
 
+  function stepParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) { particles.splice(i, 1); continue; }
+      if (pt.kind === 'contact') continue;
+      pt.vy += (pt.kind === 'dust' ? 140 : 880) * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.rot !== undefined) pt.rot += pt.vrot * dt;
+      if (pt.kind === 'blood' || pt.kind === 'bone') {
+        const pg = sampleGround(pt.x, pt.y - 12, true);
+        if (pg && pt.y > pg.y) {
+          pt.y = pg.y;
+          pt.vx *= 0.4;
+          pt.vy *= -0.2;
+          if (pt.kind === 'blood') addBloodStain(pt.x, pg.y);
+        }
+      }
+    }
+  }
+
   function stepPhysics(dt) {
     if (online.role && (online.role === 'guest' || !onlineCanPlay())) return;
     if (gameState !== 'playing' || !gameSurfaceOpen()) return;
@@ -1530,6 +1622,7 @@
     levelElapsed += dt / pace;
     if (spawnGrace > 0) spawnGrace = Math.max(0, spawnGrace - dt);
     if (shakeAmp > 0) shakeAmp = Math.max(0, shakeAmp - dt * 28);
+    contactCd = Math.max(0, contactCd - dt);
     if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 2.2);
 
     // 1. Dynamic Wind Gusts & Storm Lightning
@@ -1551,7 +1644,9 @@
       alertEl.style.display = 'block';
       alertEl.textContent = '😱 遗体掉出棺外！按 F(P1) 或 K(P2) 放手并抱起遗体放回棺中！';
     } else {
-      alertEl.style.display = 'none';
+      const current = riverAt(p1.x, p1.y) || riverAt(p2.x, p2.y);
+      alertEl.style.display = current ? 'block' : 'none';
+      if (current) alertEl.textContent = current.current > 0 ? '顺流 → 两人慢一点，别冲散' : '逆流 ← 一起用力，等搭档跟上';
     }
 
     // 2. Interactive Platforms: Seesaws, Bridges, Lifts, Crumbling Ledges
@@ -1667,24 +1762,7 @@
     updateCorpse(sdt);
 
     // 5. Particles & Weather
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const pt = particles[i];
-      pt.life -= sdt;
-      if (pt.life <= 0) { particles.splice(i, 1); continue; }
-      pt.vy += (pt.kind === 'dust' ? 140 : 880) * sdt;
-      pt.x += pt.vx * sdt;
-      pt.y += pt.vy * sdt;
-      if (pt.rot !== undefined) pt.rot += pt.vrot * sdt;
-      if (pt.kind === 'blood' || pt.kind === 'bone') {
-        const pg = sampleGround(pt.x, pt.y - 12, true);
-        if (pg && pt.y > pg.y) {
-          pt.y = pg.y;
-          pt.vx *= 0.4;
-          pt.vy *= -0.2;
-          if (pt.kind === 'blood') addBloodStain(pt.x, pg.y);
-        }
-      }
-    }
+    stepParticles(sdt);
 
     stepWeather(dt);
 
@@ -1926,6 +2004,9 @@
       const x1 = mapX(g.x1), x2 = mapX(g.x2);
       mmCtx.fillRect(x1, 0, Math.max(2, x2 - x1), mh);
     }
+
+    mmCtx.fillStyle = 'rgba(116, 182, 176, 0.55)';
+    for (const r of rivers) mmCtx.fillRect(mapX(r.x1), 0, Math.max(2, mapX(r.x2) - mapX(r.x1)), mh);
 
     // Elevation profile spans
     mmCtx.strokeStyle = '#c8a463';
@@ -2861,6 +2942,37 @@
     ctx.restore();
   }
 
+  function drawRiverWater() {
+    const viewL = cam.x - 30, viewR = cam.x + W / camScale + 30;
+    for (const r of rivers) {
+      const from = Math.max(r.x1, viewL), to = Math.min(r.x2, viewR);
+      if (to <= from) continue;
+      ctx.save();
+      ctx.fillStyle = 'rgba(28, 94, 91, 0.56)';
+      ctx.beginPath();
+      ctx.moveTo(r.x1, r.y);
+      ctx.lineTo(r.x2, r.y);
+      ctx.lineTo(r.x2 - 88, r.y + r.depth - 7);
+      ctx.lineTo(r.x1 + 88, r.y + r.depth - 7);
+      ctx.closePath(); ctx.fill(); ctx.clip();
+      ctx.strokeStyle = 'rgba(159, 220, 204, 0.64)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(from, r.y + 1); ctx.lineTo(to, r.y + 1); ctx.stroke();
+      const slide = ((levelElapsed * r.current * 0.55) % 64 + 64) % 64;
+      for (let row = 0; row < 3; row++) {
+        const y = r.y + 6 + row * 9;
+        ctx.beginPath();
+        for (let x = Math.floor(from / 64) * 64 - 64 + slide + row * 13; x < to + 24; x += 64) {
+          ctx.moveTo(x, y); ctx.lineTo(x + 22, y);
+          const tip = x + (r.current > 0 ? 22 : 0), tail = tip + (r.current > 0 ? -5 : 5);
+          ctx.moveTo(tail, y - 2.4); ctx.lineTo(tip, y); ctx.lineTo(tail, y + 2.4);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   function render() {
     const lv = LEVEL_DEFS[curLvIdx];
     const biome = BIOMES[lv.biome];
@@ -2871,8 +2983,8 @@
     drawBackground(biome);
 
     // Apply world camera + screen shake
-    const sx = shakeAmp > 0 ? (Math.random() - 0.5) * shakeAmp : 0;
-    const sy = shakeAmp > 0 ? (Math.random() - 0.5) * shakeAmp : 0;
+    const sx = !motionQuery?.matches && shakeAmp > 0 ? (Math.random() - 0.5) * shakeAmp : 0;
+    const sy = !motionQuery?.matches && shakeAmp > 0 ? (Math.random() - 0.5) * shakeAmp : 0;
     ctx.save();
     ctx.translate(sx, sy);
     ctx.scale(camScale, camScale);
@@ -2880,6 +2992,7 @@
 
     drawStreetDetails();
     drawTerrainAndHazards(biome);
+    drawRiverWater();
     drawArchwaysBackAndFront('back');
     drawCheckpoints();
     drawMausoleumGate();
@@ -2900,7 +3013,10 @@
       const alpha = clamp(pt.life / pt.maxLife, 0, 1);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = pt.color;
-      if (pt.kind === 'bone') {
+      if (pt.kind === 'contact') {
+        ctx.strokeStyle = pt.color; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.ellipse(pt.x, pt.y, 4 + (1 - alpha) * 22, 2 + (1 - alpha) * 6, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (pt.kind === 'bone') {
         ctx.save();
         ctx.translate(pt.x, pt.y);
         ctx.rotate(pt.rot);
@@ -2950,7 +3066,7 @@
   // =====================================================================
   const ROOM_SERVER = 'https://midnight-pallbearers-room.brightpeng2020.workers.dev';
   const ROOM_ID = /^[a-f0-9]{32}$/;
-  const onlineSounds = ['playStep', 'playJump', 'playLand', 'playCrumbleTick', 'playCrumbleCollapse', 'playCreak', 'playThud', 'playThunder', 'playAbyssFall', 'playBoneSnap', 'playSlipDrop', 'playPickup', 'playArchBonk', 'playManholeFall', 'playCheckpointBell', 'playHorrorSting', 'playWinCadence'];
+  const onlineSounds = ['playStep', 'playJump', 'playLand', 'playCrumbleTick', 'playCrumbleCollapse', 'playCreak', 'playThud', 'playSplash', 'playThunder', 'playAbyssFall', 'playBoneSnap', 'playSlipDrop', 'playPickup', 'playArchBonk', 'playManholeFall', 'playCheckpointBell', 'playHorrorSting', 'playWinCadence'];
 
   for (const name of onlineSounds) {
     const original = audio[name];
@@ -3185,7 +3301,7 @@
       checkpoints: checkpoints.map((c) => c.lit), boulders,
       activeCp, pendingFail, levelElapsed, respawnsCount, spillCount, windForce,
       timers: { timeTotal, spawnGrace, slowMoTimer, windGustTimer, boulderTimer, creakCd },
-      audio: online.audioState,
+      audio: online.audioState, contact: contactEvent,
       resultTitle: document.getElementById('resTitle').textContent,
       resultSub: document.getElementById('resSub').textContent,
     };
@@ -3234,6 +3350,13 @@
     state.checkpoints.forEach((lit, i) => { if (checkpoints[i]) checkpoints[i].lit = !!lit; });
     if (boulders.length !== state.boulders.length) boulders = state.boulders.map((item) => ({ ...item }));
     else state.boulders.forEach((item, i) => merge(boulders[i], item));
+    const hit = state.contact;
+    if (online.role === 'guest' && hit && Number.isSafeInteger(hit.id) && hit.id !== remoteContact &&
+        Number.isFinite(hit.x) && Number.isFinite(hit.y) && Number.isFinite(hit.power) &&
+        ['splash', 'stone'].includes(hit.kind)) {
+      remoteContact = hit.id;
+      showContact({ ...hit, power: clamp(hit.power, 0.18, 1) });
+    }
     activeCp = state.activeCp;
     pendingFail = state.pendingFail;
     levelElapsed = state.levelElapsed;
@@ -3275,7 +3398,11 @@
       if (online.inputTimer >= 0.4) { online.inputTimer = 0; sendOnlineInput(); }
       if (online.target) {
         applyOnlineState(Math.min(1, dt * 18));
-        if (onlineCanPlay()) stepWeather(dt);
+        if (onlineCanPlay()) {
+          stepWeather(dt);
+          stepParticles(dt);
+          shakeAmp = Math.max(0, shakeAmp - dt * 28);
+        }
         const viewW = W / camScale, viewH = H / camScale;
         const targetX = clamp((p1.x + p2.x + coffin.x) / 3 - viewW * 0.40, -240, finishX + 350 - viewW);
         const targetY = (coffin.y + Math.min(p1.y, p2.y)) * 0.5 - viewH * cameraAnchorY();
@@ -3295,7 +3422,9 @@
       { id: 'mud', chapter: '第一域' },
       { id: 'mountain', chapter: '第二域' },
       { id: 'storm', chapter: '第三域' },
-      { id: 'town', chapter: '第四域 · 终章' }
+      { id: 'town', chapter: '第四域 · 终章' },
+      { id: 'steps', chapter: '追加关 · 石阶' },
+      { id: 'river', chapter: '追加关 · 河流' }
     ];
     regionOrder.forEach(({ id: bId, chapter }) => {
       const b = BIOMES[bId];
@@ -3306,7 +3435,7 @@
           <span style="width:10px; height:10px; border-radius:50%; background:${b.accent};"></span>
           <span style="font-size:11px; font-weight:800; color:${b.accent}; background:rgba(255,255,255,0.06); padding:1px 7px; border-radius:6px;">${chapter}</span>
           <strong style="font-size:14px; color:#f3d79e;">${b.name}</strong>
-          <span style="font-size:11px; color:#9a9285;">第 ${list[0].id}–${list[list.length - 1].id} 关（含终极关）</span>
+          <span style="font-size:11px; color:#9a9285;">第 ${list.length === 1 ? list[0].id : list[0].id + '–' + list[list.length - 1].id} 关${list.some(l => l.boss) ? '（含终极关）' : ''}</span>
         </div>
         <div class="level-grid"></div>
       `;

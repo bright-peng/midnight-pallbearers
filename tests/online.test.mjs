@@ -54,7 +54,7 @@ function makeClient(storage = new Map(), search = '') {
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     localStorage: { getItem: () => null, setItem() {} }, requestAnimationFrame() {}, setTimeout() {}, clearTimeout() {}, setInterval() {}, console,
   };
-  const probe = `window.__onlineTest = { connectRoom, online, onlineCanPlay, step: stepPhysics, update: updateOnline, loadLevel, input, state: () => ({ p1, p2, coffin, corpse, gameState, curLvIdx, levelElapsed }) };\n`;
+  const probe = `window.__onlineTest = { connectRoom, online, onlineCanPlay, step: stepPhysics, update: updateOnline, loadLevel, input, reportContact, contacts: () => particles.filter(p => p.kind === "contact").length, state: () => ({ p1, p2, coffin, corpse, gameState, curLvIdx, levelElapsed }) };\n`;
   runGameScripts(sandbox, probe);
   window.onload();
   const key = (code, down = true) => {
@@ -160,3 +160,13 @@ for (const client of [slowHost, slowGuest]) {
   assert.ok(p1.holding && p2.holding && corpse.inCoffin && !corpse.spilled);
 }
 console.log('稳抬版联机邀请、双端握持与客人收回遗体：通过');
+
+slowHost.game.loadLevel(25);
+tickOnline(12);
+assert.equal(slowGuest.game.state().curLvIdx, 25, '新河流关只由房主选关也能同步');
+slowHost.game.reportContact(760, 466, 'splash', 0.8);
+tickOnline(12);
+assert.equal(slowGuest.game.contacts(), 1, '客端应显示一次水花，而不是每个收到的状态都重播');
+tickOnline(24);
+assert.equal(slowGuest.game.contacts(), 0, '水花结束后重复的状态不应重播');
+console.log('追加关联机选关、客端水花单次触发：通过');

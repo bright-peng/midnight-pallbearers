@@ -78,6 +78,10 @@ const probe = `
         snapshot: onlineSnapshot,
         recoveryHint: updateRecoveryHint,
         input,
+        levelCount: LEVEL_DEFS.length,
+        course: () => ({ spans, rivers, archways, finishX, checkpoints }),
+        contact: () => contactEvent,
+        reportContact,
         state: () => ({ gameState, p1, p2, coffin, corpse, pendingFail, levelElapsed, camScale, portraitBlocked, W, cam })
       };
 `;
@@ -279,7 +283,7 @@ game.start(0);
 state = game.state();
 assert.ok(state.W / state.camScale - (state.coffin.x - state.cam.x) > 550);
 assert.ok((state.p1.y - state.cam.y) * state.camScale < 160);
-for (let i = 0; i < 24; i++) {
+for (let i = 0; i < game.levelCount; i++) {
   game.start(i);
   assert.ok(JSON.stringify({ type: 'state', state: game.snapshot() }).length < 65536, `第 ${i + 1} 关的联机状态过大`);
 }
@@ -384,3 +388,34 @@ frames(2);
 assert.equal(JSON.parse(saved.get('fb_steady_stars_v2'))['1'], 2);
 assert.equal(JSON.parse(saved.get('fb_abyss_stars_v2'))['1'], 3);
 console.log('稳抬版速度、握持、错峰跳跃、反向制动、落地收回与独立星级：通过');
+
+
+// Run both added courses start-to-exit with synchronized controls (no warp / forced win).
+assert.equal(game.levelCount, 26);
+for (const client of [game, linked]) {
+  for (const idx of [24, 25]) {
+    client.start(idx);
+    const course = client.course();
+    assert.equal(course.checkpoints.length, 2);
+    if (idx === 24) {
+      assert.equal(course.archways.length, 1);
+      assert(course.spans[0].pts.filter((p, j, pts) => j > 0 && p.y !== pts[j - 1].y).length >= 30);
+    } else {
+      assert.equal(course.rivers.length, 3);
+      assert(course.rivers.some(r => r.current > 0) && course.rivers.some(r => r.current < 0));
+    }
+    let sawSplash = false;
+    const headroom = course.archways[0];
+    for (let frame = 0; frame < 6000 && client.state().gameState === 'playing'; frame++) {
+      const { p1, p2 } = client.state();
+      client.input.p1Right = client.input.p2Right = true;
+      client.input.p1Down = client.input.p2Down = !!headroom && p2.x > headroom.x - 240 && p1.x < headroom.x + 120;
+      client.frame(1 / 60);
+      if (client.contact()?.kind === 'splash') sawSplash = true;
+    }
+    assert.equal(client.state().gameState, 'won', JSON.stringify({ idx, x1: client.state().p1.x, x2: client.state().p2.x, pending: client.state().pendingFail, corpse: client.state().corpse.integrity, finish: course.finishX }));
+    assert(course.checkpoints.every(c => c.lit), 'both checkpoints must light during a complete route');
+    if (idx === 25) assert(sawSplash);
+  }
+}
+console.log('新增 25/26 关：两种模式完整通关、引魂灯、顺逆流与真实溅水：通过');

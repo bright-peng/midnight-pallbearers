@@ -45,6 +45,9 @@ const MidnightLevels = (() => {
     }
   };
 
+  BIOMES.steps = { ...BIOMES.town, id: 'steps', name: '钟楼阶梯', accent: '#d9b189' };
+  BIOMES.river = { ...BIOMES.mud, id: 'river', name: '月下河道', skyTop: '#071514', skyBot: '#1c302e', accent: '#8fc4bb' };
+
   const DIFF_TIERS = {
     1: { label: '入门', color: '#4ade80', bg: 'rgba(20, 83, 45, 0.55)' },
     2: { label: '普通', color: '#a3e635', bg: 'rgba(63, 98, 18, 0.55)' },
@@ -87,7 +90,16 @@ const MidnightLevels = (() => {
     { id: 21, diff: 4, name: '鼠疫石拱',   biome: 'town', len: 14500, wind: 0.65, boulders: 1, pool: ['arch', 'manhole', 'pillars', 'crumble', 'stairs', 'descent'], desc: '极低鼠疫石拱群、危石栈道与连环石柱' },
     { id: 22, diff: 5, name: '雾锁水渠',   biome: 'town', len: 15400, wind: 0.82, boulders: 1, pool: ['manhole', 'arch', 'lift', 'bridge', 'crumble', 'seesaw'], desc: '迷雾下水道明井群与高速悬崖木质升降台' },
     { id: 23, diff: 5, name: '老城大裂谷', biome: 'town', len: 16400, wind: 1.0, boulders: 2, pool: ['manhole', 'arch', 'gap', 'pillars', 'lift', 'crumble', 'stairs'], desc: '古镇崩裂大裂谷·全机关高强度复合考验' },
-    { id: 24, diff: 6, boss: true, name: '血月大教堂终途', biome: 'town', len: 18500, wind: 1.45, boulders: 2, pool: ['gauntlet', 'manhole', 'arch', 'crumble', 'pillars', 'seesaw', 'lift', 'stairs', 'gap', 'descent'], desc: '全作终极总决战·18.5km 血月古镇终极死斗' }
+    { id: 24, diff: 6, boss: true, name: '血月大教堂终途', biome: 'town', len: 18500, wind: 1.45, boulders: 2, pool: ['gauntlet', 'manhole', 'arch', 'crumble', 'pillars', 'seesaw', 'lift', 'stairs', 'gap', 'descent'], desc: '全作终极总决战·18.5km 血月古镇终极死斗' },
+    { id: 25, diff: 2, name: '钟楼石阶', biome: 'steps', wind: 0, boulders: 0,
+      desc: '短石阶连着平台，先上台阶的人等一等搭档。石拱下两人一起蹲。',
+      route: [['stairs', 6, -12], ['flat', 270], ['stairs', 5, 14], ['checkpoint'],
+        ['stairs', 8, -11], ['flat', 260], ['arch'], ['checkpoint'],
+        ['stairs', 7, 12], ['flat', 220], ['stairs', 5, -12]] },
+    { id: 26, diff: 3, name: '月下渡河', biome: 'river', wind: 0, boulders: 0,
+      desc: '浅滩有顺水也有逆水，顺流别冲太快，逆流一起发力。干地上有引魂灯。',
+      route: [['ford', 480, 30, 68], ['checkpoint'], ['ford', 580, 43, -94],
+        ['flat', 240], ['checkpoint'], ['ford', 650, 51, 90], ['flat', 260]] }
   ];
   return { BIOMES, DIFF_TIERS, LEVEL_DEFS };
 })();

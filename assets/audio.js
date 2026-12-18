@@ -527,6 +527,10 @@ const createMidnightSoundEngine = ({ clamp, lerp }) => {
       n.start(t); n.stop(t + 0.13);
     }
 
+    playSplash(power) {
+      this.playPulse(182, 84, 0.13, 0.04 + power * 0.07, 'triangle');
+      this.playPulse(490, 135, 0.08, 0.018 + power * 0.05, 'sine');
+    }
     playLand() { this.playPulse(95, 28, 0.1, 0.11, 'triangle'); }
 
     playCrumbleTick(progress) {
