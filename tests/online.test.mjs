@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomFillSync } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-
-const html = readFileSync(new URL('../fallbearers_the_abyss.html', import.meta.url), 'utf8');
-const source = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-const marker = '      window.onload = function () {';
-assert.ok(source?.includes(marker));
+import { runGameScripts } from './browser-scripts.mjs';
 
 class FakeSocket {
   static sockets = [];
@@ -39,7 +33,7 @@ function makeClient(storage = new Map(), search = '') {
     return {
       width: 320, height: 24, style: {}, textContent: '', innerHTML: '', value: '',
       classList: { add: (...names) => names.forEach((name) => classes.add(name)), remove: (...names) => names.forEach((name) => classes.delete(name)), contains: (name) => classes.has(name) },
-      getContext: () => ctx, appendChild() {}, addEventListener() {}, blur() {},
+      getContext: () => ctx, appendChild() {}, addEventListener() {}, blur() {}, getAttribute() { return null; }, setAttribute() {},
     };
   }
   const document = {
@@ -60,10 +54,13 @@ function makeClient(storage = new Map(), search = '') {
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     localStorage: { getItem: () => null, setItem() {} }, requestAnimationFrame() {}, setTimeout() {}, clearTimeout() {}, setInterval() {}, console,
   };
-  const probe = `window.__onlineTest = { connectRoom, online, onlineCanPlay, onlineControl, step: stepPhysics, update: updateOnline, loadLevel, input, state: () => ({ p1, p2, coffin, corpse, gameState, curLvIdx, levelElapsed }) };\n`;
-  vm.runInNewContext(source.replace(marker, probe + marker), sandbox);
+  const probe = `window.__onlineTest = { connectRoom, online, onlineCanPlay, step: stepPhysics, update: updateOnline, loadLevel, input, state: () => ({ p1, p2, coffin, corpse, gameState, curLvIdx, levelElapsed }) };\n`;
+  runGameScripts(sandbox, probe);
   window.onload();
-  return { game: window.__onlineTest, document, documentListeners };
+  const key = (code, down = true) => {
+    for (const listener of listeners.get(down ? 'keydown' : 'keyup') ?? []) listener({ code, preventDefault() {} });
+  };
+  return { game: window.__onlineTest, document, documentListeners, key };
 }
 
 const hostStorage = new Map();
@@ -75,17 +72,29 @@ await new Promise((resolve) => setImmediate(resolve));
 assert.equal(host.game.onlineCanPlay(), true);
 assert.equal(guest.game.onlineCanPlay(), true);
 
-host.game.onlineControl('Right', true);
-guest.game.onlineControl('Right', true);
+for (let i = 0; i < 7; i++) { host.game.update(1 / 60); guest.game.update(1 / 60); }
+host.key('KeyD');
+guest.key('KeyD');
+guest.key('ArrowRight');
+guest.key('KeyD', false);
+assert.equal(host.game.input.p2Right, true, '松开同方向的一个键不应取消另一个键');
 for (let i = 0; i < 90; i++) { host.game.step(1 / 60); host.game.update(1 / 60); guest.game.update(1 / 60); }
 const a = host.game.state(), b = guest.game.state();
 assert.ok(a.p1.x > 250 && a.p2.x > 380, '两台设备的输入都应驱动房主世界');
 assert.ok(Math.abs(a.coffin.x - b.coffin.x) < 50 && Math.abs(a.p2.x - b.p2.x) < 50, '客人应收到共享状态');
-guest.game.onlineControl('Right', false);
-host.game.onlineControl('Right', false);
-guest.game.onlineControl('Act', true);
+guest.key('ArrowRight', false);
+host.key('KeyD', false);
+guest.key('KeyF');
 assert.equal(host.game.state().p2.holding, false, '客人拾放操作应由房主执行');
 
+host.key('KeyD');
+guest.key('ArrowRight');
+guest.document.getElementById('btnRoom').onclick();
+assert.equal(host.game.onlineCanPlay(), false, '伙伴打开联机菜单时双方暂停');
+assert.equal(host.game.input.p1Right || host.game.input.p2Right, false, '暂停后双方旧输入清空');
+guest.document.getElementById('btnCloseRoom').onclick();
+assert.equal(host.game.onlineCanPlay(), true);
+assert.equal(host.game.input.p1Right || host.game.input.p2Right, false, '关闭菜单不应恢复旧输入');
 guest.document.hidden = true;
 for (const listener of guest.documentListeners.get('visibilitychange')) listener();
 const pausedAt = host.game.state().levelElapsed;
@@ -129,7 +138,7 @@ assert.equal(invite.searchParams.get('mode'), 'steady');
 slowGuest.game.connectRoom('guest', invite.searchParams.get('room'));
 await new Promise(resolve => setImmediate(resolve));
 assert.ok(slowHost.game.onlineCanPlay());
-slowHost.game.onlineControl('Act', true);
+slowHost.key('KeyF');
 slowGuest.game.online.socket.send(JSON.stringify({ type: 'action', action: 'act' }));
 for (let i = 0; i < 10; i++) { slowHost.game.step(1 / 60); slowHost.game.update(1 / 60); slowGuest.game.update(1 / 60); }
 assert.ok(slowHost.game.state().p1.holding && slowHost.game.state().p2.holding);
@@ -144,7 +153,7 @@ function tickOnline(count) {
 }
 tickOnline(120);
 assert.ok(slowGuest.game.state().corpse.spilled);
-slowGuest.game.onlineControl('Act', true);
+slowGuest.key('KeyF');
 tickOnline(30);
 for (const client of [slowHost, slowGuest]) {
   const { p1, p2, corpse } = client.game.state();

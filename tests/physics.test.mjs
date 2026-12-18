@@ -1,11 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-
-const html = readFileSync(new URL('../fallbearers_the_abyss.html', import.meta.url), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-const marker = '      window.onload = function () {';
-assert.ok(script?.includes(marker), '找不到游戏初始化代码');
+import { runGameScripts } from './browser-scripts.mjs';
 
 const canvasContext = new Proxy({}, { get: (target, key) => target[key] ?? (() => {}) });
 const elements = new Map();
@@ -22,6 +16,7 @@ function element() {
     },
     getContext: () => canvasContext,
     appendChild() {},
+    getAttribute() { return null; }, setAttribute() {},
     addEventListener(type, listener) {
       if (!handlers.has(type)) handlers.set(type, []);
       handlers.get(type).push(listener);
@@ -40,7 +35,10 @@ const controls = new Map(['p1Left', 'p1Right', 'p1Jump', 'p1Act', 'p2Right'].map
 const documentListeners = new Map();
 const document = {
   getElementById(id) {
-    if (!elements.has(id)) elements.set(id, element());
+    if (!elements.has(id)) {
+      elements.set(id, element());
+      if (['levelModal', 'roomModal', 'resultModal'].includes(id)) elements.get(id).classList.add('hidden');
+    }
     return elements.get(id);
   },
   createElement: element,
@@ -78,11 +76,12 @@ const probe = `
         legPose: bearerLegPose,
         stepLength: bearerStepLength,
         snapshot: onlineSnapshot,
+        recoveryHint: updateRecoveryHint,
         input,
         state: () => ({ gameState, p1, p2, coffin, corpse, pendingFail, levelElapsed, camScale, portraitBlocked, W, cam })
       };
 `;
-vm.runInNewContext(script.replace(marker, probe + marker), sandbox);
+runGameScripts(sandbox, probe);
 window.onload();
 
 const game = window.__physicsTest;
@@ -198,6 +197,55 @@ assert.equal(game.input.p1Right, false);
 assert.equal(game.input.p2Right, false);
 assert.equal(controls.get('p2Right').classList.contains('active'), false);
 
+const key = (code, down = true, props = {}) => {
+  for (const listener of listeners.get(down ? 'keydown' : 'keyup') ?? []) listener({ code, preventDefault() {}, ...props });
+};
+game.start(0);
+game.step(1 / 60);
+const beforeNudge = game.state().p1.x;
+key('KeyD');
+key('KeyD', false);
+game.step(1 / 60);
+assert.ok(game.state().p1.x > beforeNudge, '一帧内按下并松开也能微调一次');
+assert.equal(game.input.p1Right, false, '短按不能变成持续移动');
+down('p2Right', 10);
+pointerEvent('pointerup', 10);
+const beforeTouchNudge = game.state().p2.x;
+game.step(1 / 60);
+assert.ok(game.state().p2.x > beforeTouchNudge, '点一下触控右键也能微调一次');
+down('p1Right', 11);
+pointerEvent('pointercancel', 11);
+assert.equal(game.input.p1Right, false, '被系统取消的触控不能补做');
+key('KeyD');
+down('p1Right', 12);
+game.step(1 / 60);
+pointerEvent('pointerup', 12);
+assert.equal(game.input.p1Right, true, '松开手指不应取消键盘');
+down('p1Right', 13);
+key('KeyD', false);
+assert.equal(game.input.p1Right, true, '松开键盘不应取消还按着的手指');
+pointerEvent('pointerup', 13);
+assert.equal(game.input.p1Right, false);
+
+key('Space');
+key('Space', false);
+down('p2Right', 14);
+elements.get('btnRoom').onclick();
+const timeAtRoom = game.state().levelElapsed;
+for (let i = 0; i < 60; i++) game.step(1 / 60);
+assert.equal(game.state().levelElapsed, timeAtRoom, '本地打开联机菜单也应暂停计时和物理');
+assert.equal(game.input.p1JumpBuf, 0);
+assert.equal(game.input.p2Right, false);
+key('Escape');
+game.step(1 / 60);
+assert.ok(game.state().levelElapsed > timeAtRoom && game.state().p1.grounded, '关闭菜单不应补跳');
+key('KeyD', true, { repeat: true });
+assert.equal(game.input.p1Right, false, '暂停前还没松开的重复键不应恢复移动');
+key('KeyD');
+game.respawn();
+assert.equal(game.input.p1Right, false, '回到引魂灯不应继承旧输入');
+
+
 for (const type of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) {
   let prevented = false;
   for (const listener of documentListeners.get(type)) listener({ preventDefault() { prevented = true; } });
@@ -238,9 +286,9 @@ for (let i = 0; i < 24; i++) {
 console.log('游戏物理、站姿与蹲行脚步、通关重试、暂停、多指、失焦和横屏视野：通过');
 
 const steadyWindow = { ...window, location: { href: 'https://game.test/?mode=steady' }, addEventListener() {} };
-vm.runInNewContext(script.replace(marker, probe + marker), {
+runGameScripts({
   ...sandbox, window: steadyWindow, document: { ...document, body: element() }, URL,
-});
+}, probe);
 const linked = steadyWindow.__physicsTest;
 const frames = count => { for (let i = 0; i < count; i++) linked.frame(1 / 60); };
 // A simultaneous jump throws the chest beyond the old 82px limit before it falls back.
@@ -302,6 +350,11 @@ for (let i = 0; i < 180; i++) {
 }
 const dropped = linked.state().corpse;
 assert.ok(dropped.spilled && !dropped.inCoffin);
+linked.recoveryHint();
+const hint = elements.get('recoveryHint');
+assert.match(hint.textContent, /一起把棺材移近/);
+assert.equal(hint.hidden, false);
+
 assert.equal(linked.snapshot().spillCount, 1);
 const integrity = dropped.integrity;
 assert.ok(integrity > 0 && integrity < 100);
@@ -311,8 +364,16 @@ linked.input.p1Left = linked.input.p2Left = true;
 frames(35);
 linked.input.p1Left = linked.input.p2Left = false;
 frames(20);
+linked.recoveryHint();
+assert.match(hint.textContent, /点「收回」/);
+const flatAngle = linked.state().coffin.angle;
+linked.state().coffin.angle = 1.2;
+linked.recoveryHint();
+assert.match(hint.textContent, /把棺材扶平/);
+linked.state().coffin.angle = flatAngle;
 linked.act(linked.state().p2);
 frames(90);
+assert.equal(hint.hidden, true);
 assert.ok(linked.state().p1.holding && linked.state().p2.holding && linked.state().corpse.inCoffin);
 assert.equal(linked.state().corpse.integrity, integrity);
 assert.equal(linked.state().corpse.spilled, false);

@@ -2,9 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const html = readFileSync(new URL('../fallbearers_the_abyss.html', import.meta.url), 'utf8');
-const source = html.slice(html.indexOf('      class SoundEngine {'), html.indexOf('      const audio = new SoundEngine();'));
-assert.ok(source.includes('class SoundEngine'));
+const source = readFileSync(new URL('../assets/audio.js', import.meta.url), 'utf8');
 
 function param(value = 1) {
   return { value, setTargetAtTime(v) { this.value = v; }, setValueAtTime(v) { this.value = v; }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} };
@@ -24,8 +22,12 @@ class MockAudioContext {
   close() { this.state = 'closed'; return Promise.resolve(); }
 }
 const sandbox = { window: { AudioContext: MockAudioContext }, setInterval() {}, Math, Float32Array };
-vm.runInNewContext(`${source}\nglobalThis.SoundEngine = SoundEngine;`, sandbox);
-const audio = new sandbox.SoundEngine();
+const helpers = {
+  clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+  lerp: (a, b, t) => a + (b - a) * t,
+};
+vm.runInNewContext(`${source}\nglobalThis.makeAudio = createMidnightSoundEngine;`, sandbox);
+const audio = sandbox.makeAudio(helpers);
 audio.init();
 assert.equal(audio.ready, true);
 
@@ -60,7 +62,7 @@ audio.scheduleLoop();
 assert.ok(scheduled.length <= 2 && scheduled.every((at) => at >= 60), '后台延迟后不能补排旧音符');
 class FailingAudioContext extends MockAudioContext { createConvolver() { throw new Error('unavailable'); } }
 sandbox.window.AudioContext = FailingAudioContext;
-const retryAudio = new sandbox.SoundEngine();
+const retryAudio = sandbox.makeAudio(helpers);
 retryAudio.init();
 assert.equal(retryAudio.ready, false);
 sandbox.window.AudioContext = MockAudioContext;
