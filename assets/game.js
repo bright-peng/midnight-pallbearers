@@ -148,10 +148,33 @@
     document.body.classList.add('steady');
     document.title = '午夜抬棺 · 稳抬版';
   }
-  let savedStars = {};
-  try {
-    savedStars = JSON.parse(localStorage.getItem(starsKey) || '{}');
-  } catch (_) {}
+  // Keep the legacy summary for existing saves. Each new win also has a
+  // mode + level + tier receipt: two tabs cannot erase each other's best
+  // even if both read the same summary and finish at exactly the same time.
+  const savedStars = {};
+  const starReceipt = (id, tier) => starsKey + ':win:' + id + ':' + tier;
+  function refreshStars() {
+    try {
+      const raw = localStorage.getItem(starsKey);
+      let legacy = null;
+      try { legacy = JSON.parse(raw); } catch (_) { /* receipts are still usable */ }
+      for (const { id } of LEVEL_DEFS) {
+        const prev = legacy?.[id];
+        let best = Math.max(savedStars[id] || 0, Number.isInteger(prev) && prev >= 1 && prev <= 3 ? prev : 0);
+        for (let tier = 3; tier > best; tier--) {
+          if (localStorage.getItem(starReceipt(id, tier)) === '1') { best = tier; break; }
+        }
+        if (best) savedStars[id] = best;
+      }
+    } catch (_) { /* storage unavailable: keep session progress */ }
+  }
+  function recordStars(id, tier) {
+    refreshStars();
+    const best = savedStars[id] = Math.max(savedStars[id] || 0, tier);
+    try { localStorage.setItem(starReceipt(id, best), '1'); } catch (_) {}
+    try { localStorage.setItem(starsKey, JSON.stringify(savedStars)); } catch (_) {}
+  }
+  refreshStars();
 
   // World geometry & entities
   let spans = [];        // Array of terrain spans: [{ pts: [{x, y, surf}] }]
@@ -1983,10 +2006,7 @@
     if (stars === 2 && spillCount) goals.push('零掉出');
     const starHint = stars === 3 ? '完美护送 · 零读档零掉出' : '升至 ' + (stars+1) + ' 星还需' + goals.join('、');
     const lvId = LEVEL_DEFS[curLvIdx].id;
-    if (!savedStars[lvId] || stars > savedStars[lvId]) {
-      savedStars[lvId] = stars;
-      try { localStorage.setItem(starsKey, JSON.stringify(savedStars)); } catch (_) {}
-    }
+    recordStars(lvId, stars);
 
     document.getElementById('resIcon').textContent = '⚰️';
     document.getElementById('resTitle').textContent = curLvIdx === LEVEL_DEFS.length - 1 ? '全作通关！传奇入殓师！' : '逝者安息 · 护送成功！';
@@ -3624,6 +3644,7 @@
   }
 
   function renderLevelList() {
+    refreshStars();
     const body = document.getElementById('levelBody');
     body.innerHTML = '';
     const regionOrder = [

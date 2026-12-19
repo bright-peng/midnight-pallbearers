@@ -512,3 +512,31 @@ for (const client of [game, linked]) {
   client.respawn();
   assert.equal(lift.ride,0);
 }
+
+// Stale open tabs in each mode must not remove another level's win or downgrade its best.
+for (const [client, key] of [[game, 'fb_abyss_stars_v2'], [linked, 'fb_steady_stars_v2']]) {
+  const disk = JSON.parse(saved.get(key));
+  saved.set(key, JSON.stringify({...disk, 6: 3, 7: 2}));
+  client.start(5);
+  client.score(30, 3, 1);
+  assert.equal(JSON.parse(saved.get(key))[6], 3, '重玩获得一星不能覆盖另一个标签页的三星');
+  client.start(7);
+  client.score(90, 0, 0);
+  const after = JSON.parse(saved.get(key));
+  assert.equal(after[7], 2, '新通关不能删除另一个标签页的历史关卡');
+  assert.equal(after[8], 3);
+}
+// A second tab can overwrite the old summary in a simultaneous write. Independent
+// receipts must reconstruct the wins in a freshly opened tab, even with a bad legacy value.
+for (const [mode,key] of [['', 'fb_abyss_stars_v2'], ['?mode=steady','fb_steady_stars_v2']]) {
+  saved.set(key, 'null');
+  const freshWindow = {...window,location:{href:'https://game.test/'+mode},addEventListener(){}};
+  runGameScripts({...sandbox, window:freshWindow, document:{...document,body:element()}, URL}, probe);
+  freshWindow.__physicsTest.start(9);
+  freshWindow.__physicsTest.score(95,0,0);
+  const disk = JSON.parse(saved.get(key));
+  assert.equal(disk[6], 3);
+  assert.equal(disk[8], 3);
+  assert.equal(disk[10], 3);
+}
+console.log('两个模式：旧标签页不能丢关卡、降星；兼容旧存档并能恢复各关最高星。');
