@@ -71,6 +71,10 @@ const probe = `
         step: stepPhysics,
         frame: advanceFrame,
         act: handleBearerAction,
+        score: (health,retries,spills) => {
+          corpse.integrity=health;respawnsCount=retries;spillCount=spills;handleVictory();
+        },
+        classicAction, steadyRecovery, updateAlert, stepDuetGates,
         respawn: respawnAtCheckpoint,
         finish: () => spawnActorsAt(finishX + 5, finishY),
         legPose: bearerLegPose,
@@ -339,6 +343,7 @@ linked.input.p1Right = linked.input.p2Left = true;
 linked.input.p2Right = false;
 frames(120);
 assert.ok(Math.abs(linked.state().p1.x - 114) < 2);
+assert.equal(linked.snapshot().strideMode,'opposite');
 linked.input.p2Left = false;
 frames(120);
 assert.ok(Math.abs(linked.state().p1.x - 260) < 15 && linked.state().p2.holding);
@@ -374,6 +379,9 @@ const flatAngle = linked.state().coffin.angle;
 linked.state().coffin.angle = 1.2;
 linked.recoveryHint();
 assert.match(hint.textContent, /把棺材扶平/);
+assert.equal(linked.steadyRecovery(), 'level');
+linked.act(linked.state().p1);
+assert.equal(dropped.inCoffin, false);
 linked.state().coffin.angle = flatAngle;
 linked.act(linked.state().p2);
 frames(90);
@@ -386,6 +394,8 @@ assert.equal(linked.snapshot().respawnsCount, 0);
 linked.finish();
 frames(2);
 assert.equal(JSON.parse(saved.get('fb_steady_stars_v2'))['1'], 2);
+assert.match(elements.get('resStarHint').textContent,/零掉出/);
+assert.match(elements.get('resSpills').textContent,/1 次（棺外落地）/);
 assert.equal(JSON.parse(saved.get('fb_abyss_stars_v2'))['1'], 3);
 console.log('稳抬版速度、握持、错峰跳跃、反向制动、落地收回与独立星级：通过');
 
@@ -446,3 +456,59 @@ for (const client of [game, linked]) {
   }
 }
 console.log('第 27–30 关：两种玩法完整通关，自动升降台、双踏板和引魂灯：通过');
+
+game.start(0);
+{
+  const {p1, corpse, coffin} = game.state();
+  corpse.inCoffin = false;
+  const chest = corpse.nodes[2];
+  Object.assign(chest, {x:p1.x, y:p1.y-38});
+  assert.equal(game.classicAction(p1), '松手');
+  game.act(p1);
+  assert.equal(game.classicAction(p1), '抱起');
+  game.act(p1);
+  coffin.angle = 1.1;
+  assert.match(game.classicAction(p1), /扶平/);
+  coffin.angle = 0;
+  assert.equal(game.classicAction(p1), '放回');
+  game.act(p1);
+  assert(corpse.inCoffin);
+}
+for (const client of [game, linked]) {
+  for (const [health,retries,spills,stars] of [[85,0,0,3],[84,0,0,2],[60,2,0,2],[59,2,0,1],[90,3,0,1],[90,0,1,2]]) {
+    client.start(0);
+    client.score(health,retries,spills);
+    assert.equal(elements.get('resStars').textContent,'⭐'.repeat(stars)+'☆'.repeat(3-stars));
+    if (retries===3) assert.match(elements.get('resStarHint').textContent,/读档至多/);
+    if (spills) assert.match(elements.get('resStarHint').textContent,/零掉出/);
+  }
+  const message = () => { client.updateAlert(); return elements.get('alertBanner').textContent; };
+  client.start(28);
+  const gate = client.course().duetGates[0];
+  const {p1,p2} = client.state();
+  Object.assign(p1, {x:gate.left,y:gate.y,grounded:true});
+  Object.assign(p2, {x:gate.right,y:gate.y,grounded:true});
+  client.stepDuetGates(0.2);
+  assert.match(message(), /站稳/);
+  p2.grounded = false;
+  client.stepDuetGates(0.1);
+  assert.match(message(), /右侧/);
+  p2.grounded = true;
+  client.stepDuetGates(0.1);
+  assert(!gate.opened);
+  client.stepDuetGates(0.2);
+  assert.match(message(), /可以通过/);
+  client.respawn();
+  assert(gate.opened);
+  client.start(27);
+  const lift = client.course().lifts.find(l=>l.banks);
+  Object.assign(client.state().p2,{x:lift.x1+30,y:lift.y,grounded:true});
+  assert.match(message(), /等 P1/);
+  lift.ride=0.5;
+  client.state().p2.grounded=false;
+  assert.match(message(), /运行中/);
+  lift.ride=1;
+  assert.match(message(), /已靠岸/);
+  client.respawn();
+  assert.equal(lift.ride,0);
+}

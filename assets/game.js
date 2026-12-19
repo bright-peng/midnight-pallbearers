@@ -184,6 +184,8 @@
   let weather = [];
   let cam = { x: 0, y: 260 };
 
+  let stairWait = 0;
+  let strideMode = '', strideTime = 0;
   const input = {
     p1Left: false, p1Right: false, p1Up: false, p1Down: false, p1JumpBuf: 0,
     p2Left: false, p2Right: false, p2Up: false, p2Down: false, p2JumpBuf: 0
@@ -240,6 +242,7 @@
   }
 
   function clearInputs() {
+    strideMode = ''; strideTime = 0; stairWait = 0;
     directionKeys.clear();
     directionTaps.clear();
     for (const key of Object.keys(input)) input[key] = key.endsWith('JumpBuf') ? 0 : false;
@@ -405,6 +408,7 @@
 
     let nextCpX = lv.boss ? 2850 : 2350;
     let cpCount = 0;
+    if (lv.id === 1) checkpoints.push({ x: 390, y: cy, lit: false, idx: ++cpCount });
     let lastType = '';
 
     if (lv.route) {
@@ -937,7 +941,7 @@
     corpse.inCoffin = true;
     corpse.spilled = false;
     audio.playPickup();
-    showToast(`⚰️ P${b.id} 已将遗体安放回棺材！`, 'cp-toast');
+    showToast(`⚰️ P${b.id} 已放回遗体${spillCount ? ` · 本关掉出 ${spillCount} 次` : ''}`, 'cp-toast');
   }
 
   function steadyRecovery() {
@@ -945,6 +949,18 @@
         corpse.brokenCount || corpse.integrity <= 0) return null;
     if (!withinPickupRange(p1) && !withinPickupRange(p2)) return 'closer';
     return Math.abs(coffin.angle) >= 1.1 ? 'level' : 'ready';
+  }
+
+  function classicAction(b) {
+    if (gameState !== 'playing' || pendingFail || !b || b.inManhole) return '';
+    if (b.holding) return '松手';
+    if (b.carryCorpse) {
+      if (hypot(b.x - coffin.x, b.y - 45 - coffin.y) >= 125) return '放下·需靠近';
+      return Math.abs(coffin.angle) < 1.1 ? '放回' : '放下·需扶平';
+    }
+    if (!corpse.inCoffin && !corpse.carriedBy && !corpse.brokenCount && withinPickupRange(b)) return '抱起';
+    const grip = getCoffinGripWorld(b.id);
+    return hypot(b.x - grip.x, b.y - 46 - grip.y) < 92 ? '重新抬起' : '移近';
   }
 
   function handleBearerAction(b) {
@@ -957,8 +973,8 @@
       return;
     }
 
-    // 1. If currently holding coffin -> release grip
-    if (b.holding) {
+    const action = classicAction(b);
+    if (action === '松手') {
       b.holding = false;
       b.gripStrain = 0;
       audio.playSlipDrop();
@@ -968,8 +984,7 @@
 
     // 2. If currently carrying corpse -> place back in coffin if near, else drop gently
     if (b.carryCorpse) {
-      const distCoff = hypot(b.x - coffin.x, (b.y - 45) - coffin.y);
-      if (distCoff < 125 && Math.abs(coffin.angle) < 1.1) {
+      if (action === '放回') {
         b.carryCorpse = false;
         corpse.carriedBy = null;
         reseatCorpse(b);
@@ -982,20 +997,15 @@
       return;
     }
 
-    // 3. Free hands: prioritize picking up spilled corpse if close
-    if (!corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
-      if (withinPickupRange(b)) {
-        b.carryCorpse = true;
-        corpse.carriedBy = b;
-        audio.playPickup();
-        showToast(`🤲 P${b.id} 抱起了遗体！靠近棺材按 ${b.id === 1 ? 'F' : 'K'} 放回`, 'cp-toast');
-        return;
-      }
+    if (action === '抱起') {
+      b.carryCorpse = true;
+      corpse.carriedBy = b;
+      audio.playPickup();
+      showToast(`P${b.id} 已抱起遗体，靠近棺中并扶平`, 'cp-toast');
+      return;
     }
 
-    // 4. Otherwise grab their end of the coffin if close enough
-    const grip = getCoffinGripWorld(b.id);
-    if (hypot(b.x - grip.x, (b.y - 46) - grip.y) < 92) {
+    if (action === '重新抬起') {
       b.holding = true;
       b.gripStrain = 0;
       audio.playPickup();
@@ -1428,7 +1438,8 @@
 
     // Wood creaking sound on sharp tilt
     if (creakCd > 0) creakCd -= dt;
-    if (Math.abs(coffin.angle) > 0.34 && creakCd <= 0) {
+    const strained = !steady && Math.max(p1.gripStrain, p2.gripStrain) > 0.6;
+    if ((strained || Math.abs(coffin.angle) > 0.34) && creakCd <= 0) {
       creakCd = 0.7;
       audio.playCreak();
     }
@@ -1608,7 +1619,7 @@
     } else if (corpse.inCoffin && !nowInCoffin && spawnGrace <= 0) {
       corpse.spilled = true;
       spillCount++;
-      showToast('颠勺~翻面！遗体掉出，按 F 或 K 拾起！', 'gore-toast');
+      showToast('遗体离棺 · 一人松手救援，另一人稳棺', 'gore-toast');
     }
     corpse.inCoffin = nowInCoffin;
 
@@ -1648,22 +1659,44 @@
     }
   }
 
+  function aboard(b, l) {
+    return b.grounded && b.x > l.x1 + 17 && b.x < l.x2 - 13 && Math.abs(b.y - l.y) < 12;
+  }
+
   function updateAlert() {
     if (!p1 || !p2) return;
     const alertEl = document.getElementById('alertBanner');
-    if (Math.abs(windForce) > 0.65) {
+    if (pendingFail || gameState !== 'playing') {
+      alertEl.style.display = 'none';
+    } else if (Math.abs(windForce) > 0.65) {
       alertEl.style.display = 'block';
       alertEl.textContent = windForce < 0 ? '💨 逆向峡谷强阵风来袭！压低身位稳住遗体！' : '💨 顺向强阵风推动！小心冲入前方断崖！';
     } else if (!steady && corpse && !corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
       alertEl.style.display = 'block';
-      alertEl.textContent = '😱 遗体掉出棺外！按 F(P1) 或 K(P2) 放手并抱起遗体放回棺中！';
+      alertEl.textContent = '遗体离棺 · 空手靠近可抱起，另一人稳棺';
     } else {
       const current = riverAt(p1.x, p1.y) || riverAt(p2.x, p2.y);
-      const gate = duetGates.find(g => !g.opened && p2.x > g.left - 190 && p1.x < g.x);
-      const elevator = lifts.find(l => l.banks && (Math.abs(p2.x - l.x1) < 100 || Math.abs(p1.x - l.x2) < 95));
-      const text = gate ? '双灯闸门 · 两人各站一块踏板，等双灯亮起' :
-        current ? (current.current > 0 ? '顺流 → 两人慢一点，别冲散' : '逆流 ← 一起用力，等搭档跟上') :
-        elevator ? '升降台 · 两人都上台，等靠岸再走' : '';
+      const gate = duetGates.find(g => p2.x > g.left - 190 && p1.x < g.x);
+      const lift = lifts.find(l => l.banks && p2.x > l.x1 - 100 && p1.x < l.x2 + 20);
+      let text = '';
+      if (gate) {
+        text = gate.opened ? '闸门已开 · 可以通过' : [
+          '双灯闸门 · 两人各站一块踏板', '等右侧踏板', '等左侧踏板', '双灯已亮 · 站稳等开门'
+        ][gate.light];
+      } else if (current) {
+        text = current.current > 0 ? '顺流 → 两人慢一点，别冲散' : '逆流 ← 一起用力，等搭档跟上';
+      } else if (lift) {
+        text = lift.ride === 1 ? '已靠岸 · 可以下台' : lift.ride > 0 ? '升降台运行中 · 等靠岸' :
+          aboard(p1, lift) ? '等 P2 站稳' : aboard(p2, lift) ? '等 P1 站稳' : '升降台 · 两人都上台';
+      }
+      if (!text && curLvIdx === 0 && !savedStars[1] && corpse.inCoffin && p1.holding && p2.holding) {
+        const arch = archways[0];
+        if (p2.x < 365) text = steady ? '同向齐步 · 一人带步速度减半' : '两人一起走 · 棺端绷紧时等一步';
+        else if (p1.x < gaps[0].x1) text = '保持向前 · 各自到岸边再跳';
+        else if (p2.x > arch.x - 220 && p1.x < arch.x + arch.halfW + 20) text = '一起蹲下 · 后方过拱再起身';
+      }
+      if (!text && curLvIdx === 24 && stairWait>0 && Math.abs(p1.y-p2.y)>20)
+        text = (p1.vx+p2.vx<0?'P1':'P2')+' 等一步';
       alertEl.style.display = text ? 'block' : 'none';
       if (text) alertEl.textContent = text;
     }
@@ -1706,7 +1739,6 @@
         audio.playThunder();
       }
     }
-    updateAlert();
 
     // 2. Interactive Platforms: Seesaws, Bridges, Lifts, Crumbling Ledges
     for (let i = 0; i < seesaws.length; i++) {
@@ -1726,8 +1758,7 @@
       const l = lifts[i];
       l.prevY = l.y;
       if (l.banks) {
-        const aboard = (b) => b.grounded && b.x > l.x1 + 17 && b.x < l.x2 - 13 && Math.abs(b.y - l.y) < 12;
-        if (l.ride > 0 || (aboard(p1) && aboard(p2))) {
+        if (l.ride > 0 || (aboard(p1, l) && aboard(p2, l))) {
           l.ride = Math.min(1, l.ride + sdt / 1.1);
           l.y = lerp(l.banks[0], l.banks[1], l.ride * l.ride * (3 - 2 * l.ride));
         }
@@ -1816,8 +1847,19 @@
     }
 
     // 4. Update Independent Bearers, Coffin & Corpse
+    const heightGap = Math.abs(p1.y-p2.y);
     updateBearer(p1, input.p1Left, input.p1Right, input.p1Up, input.p1Down, 'p1JumpBuf', sdt, lv);
     updateBearer(p2, input.p2Left, input.p2Right, input.p2Up, input.p2Down, 'p2JumpBuf', sdt, lv);
+    if (steady) {
+      const a = Number(input.p1Right) - Number(input.p1Left);
+      const b = Number(input.p2Right) - Number(input.p2Left);
+      const mode = a === b ? '' : a && b ? 'opposite' : a ? 'rear' : 'front';
+      strideTime = mode === strideMode ? strideTime + dt / pace : 0;
+      strideMode = mode;
+    }
+    if (curLvIdx===24) {
+      stairWait = p1.grounded && p2.grounded && Math.abs(p1.y-p2.y)>heightGap ? 0.5 : Math.max(0,stairWait-dt);
+    }
     consumeDirectionTaps();
     if (steady) {
       constrainStride();
@@ -1828,6 +1870,7 @@
     stepDuetGates(sdt);
     updateCoffin(sdt);
     updateCorpse(sdt);
+    updateAlert();
 
     // 5. Particles & Weather
     stepParticles(sdt);
@@ -1927,15 +1970,18 @@
 
     const intact = Math.round(corpse.integrity);
     let stars = 1;
-    let starHint = '艰难送达 · 历经坎坷';
     if (intact >= 85 && respawnsCount === 0 && spillCount === 0) {
       stars = 3;
-      starHint = '完美护送 · 零失误零颠出！';
     } else if (intact >= 60 && respawnsCount <= 2) {
       stars = 2;
-      starHint = '稳健送达 · 略有颠簸';
     }
 
+    const goals = [];
+    const target = stars === 1 ? 60 : 85;
+    if (intact < target) goals.push('完好至少 ' + target + '%');
+    if (respawnsCount > (stars === 1 ? 2 : 0)) goals.push(stars === 1 ? '读档至多 2 次' : '零读档');
+    if (stars === 2 && spillCount) goals.push('零掉出');
+    const starHint = stars === 3 ? '完美护送 · 零读档零掉出' : '升至 ' + (stars+1) + ' 星还需' + goals.join('、');
     const lvId = LEVEL_DEFS[curLvIdx].id;
     if (!savedStars[lvId] || stars > savedStars[lvId]) {
       savedStars[lvId] = stars;
@@ -1949,6 +1995,7 @@
     document.getElementById('resStats').style.display = 'block';
     document.getElementById('resStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
     document.getElementById('resStarHint').textContent = starHint;
+    document.getElementById('resSpills').textContent = spillCount + ' 次' + (steady ? '（棺外落地）' : '（离棺）');
     document.getElementById('resTime').textContent = formatTime(levelElapsed);
     document.getElementById('resIntact').textContent = `${intact}%`;
     document.getElementById('resRespawns').textContent = `${respawnsCount}次`;
@@ -2505,6 +2552,10 @@
         else ctx.lineTo(px, py + 3);
       }
       ctx.stroke();
+      if (curLvIdx >= 26) {
+        ctx.fillStyle = '#dfc9a4';
+        for (const [x,y] of [[b.x1,b.y1],[b.x2,b.y2]]) ctx.fillRect(x-4,y-20,8,24);
+      }
       // Handrail rope
       ctx.strokeStyle = 'rgba(130, 102, 70, 0.55)';
       ctx.lineWidth = 1.5;
@@ -2850,15 +2901,21 @@
     ctx.stroke();
     ctx.restore();
 
-    // Visual prompt above spilled corpse so players know they can pick it up!
-    if ((!steady || corpse.spilled) && !corpse.inCoffin && !corpse.carriedBy && corpse.brokenCount === 0) {
+    const recovery = steadyRecovery();
+    if (steady && !pendingFail && !corpse.inCoffin && !corpse.spilled) {
+      ctx.fillStyle = '#ffdf87';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('移到下方接住', n[2].x, n[2].y - 24);
+    }
+    if (recovery) {
       ctx.fillStyle = 'rgba(15, 18, 25, 0.85)';
       ctx.fillRect(n[2].x - 38, n[2].y - 36, 76, 18);
       ctx.fillStyle = '#4ade80';
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
-      const hint = withinPickupRange(p1) || withinPickupRange(p2) ? (showTouch ? '点击收回' : 'F/K 收回') : '移近遗体';
-      ctx.fillText(steady ? hint : '按 F/K 拾取', n[2].x, n[2].y - 24);
+      const hint = { closer: '移近遗体', level: '先扶平', ready: '可收回' };
+      ctx.fillText(hint[recovery], n[2].x, n[2].y - 24);
     }
     ctx.restore();
   }
@@ -3003,7 +3060,49 @@
     ctx.fillStyle = '#f4f4f4'; ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
     ctx.font = 'bold 10px sans-serif';
     ctx.textAlign = 'center';
-    const label = b.holding ? `P${b.id}` : (b.carryCorpse ? `P${b.id}·抱尸` : `P${b.id}·空手`);
+    const river = riverAt(b.x,b.y);
+    if (river) {
+      ctx.fillStyle = '#bce5e0';
+      for (let i=1;i<=3;i++) ctx.fillRect(b.x - Math.sign(river.current)*i*8, river.y+i%2*3, 7-i, 2);
+    }
+    if (!pendingFail && b.grounded && curLvIdx===0 && !savedStars[1] &&
+        b.x >= gaps[0].x1-65 && b.x <= gaps[0].x1) {
+      ctx.fillStyle = '#ffdf87';
+      ctx.fillRect(b.x-9,b.y+2,18,3);
+      ctx.fillText('跳',b.x,b.y+18);
+    }
+    if (!steady && b.holding && b.gripStrain>0 && !pendingFail) {
+      const g = getCoffinGripWorld(b.id);
+      ctx.strokeStyle = b.gripStrain>0.6?'#ff9878':'#f6d483';
+      ctx.lineWidth=2;
+      const sign=b.id===1?-1:1;
+      for(let i=0;i<Math.ceil(b.gripStrain*4);i++){
+        const x=g.x+sign*(14+5*i);
+        ctx.beginPath();ctx.moveTo(x,g.y-6);ctx.lineTo(x+sign*3,g.y+4);ctx.stroke();
+      }
+    }
+    let label = 'P' + b.id;
+    if (!steady && b.holding && b.gripStrain>0.6 && !pendingFail) label+='·绷紧';
+    if (!steady && p1.holding && p2.holding && p1.grounded && p2.grounded && !pendingFail &&
+        Math.abs(p1.y-p2.y)<5 && p2.vx-p1.vx>20 && p1.vx*p2.vx>=0 &&
+        Math.max(p1.gripStrain,p2.gripStrain)>0.15 && b===(p2.vx>0?p2:p1)) label+='·等一步';
+    if (steady && strideTime>=0.3 && !pendingFail) {
+      if (strideMode==='opposite') label+='·方向相反';
+      else if (strideMode===(b.id===1?'rear':'front')) label+='·单人带步';
+    }
+    if (!steady && (!b.holding || !corpse.inCoffin)) {
+      const action = classicAction(b);
+      const local = !online.role || b.id === (online.role === 'host' ? 1 : 2);
+      const key = showTouch ? '拾/放' : online.role || b.id === 1 ? 'F' : 'K';
+      if (action && !b.holding && !b.carryCorpse && action !== '抱起') {
+        const grip = getCoffinGripWorld(b.id);
+        ctx.strokeStyle = b.id===1 ? '#7dd3fc' : '#fcd34d';
+        ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(grip.x,grip.y,6,0,Math.PI*2);ctx.stroke();
+      }
+      if (action && local) label += action === '移近' ? '·移近' : ' ' + key + ' ' + action;
+      else if (b.carryCorpse) label += '·抱起';
+    }
     ctx.strokeText(label, headX, headY - 36);
     ctx.fillText(label, headX, headY - 36);
 
@@ -3027,7 +3126,7 @@
         ctx.fillStyle = lit ? '#cff2ac' : '#e9bb73'; ctx.fillRect(x - 28, g.y - 6, 56, 6);
         ctx.fillStyle = lit ? '#b7e4a0' : '#f5d4a4';
         ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('踏板 ' + (i + 1), x, g.y - 14);
+        ctx.fillText(g.opened ? '通行' : lit ? '✓ 站稳' : '踏板 ' + (i + 1), x, g.y - 14);
       }
       ctx.restore();
     }
@@ -3289,6 +3388,10 @@
             saved.p1 && saved.p2 && saved.coffin && saved.corpse && saved.timers &&
             ['crumbles', 'seesaws', 'bridges', 'lifts', 'checkpoints', 'boulders'].every((key) => Array.isArray(saved[key]))) {
           loadLevel(saved.level, true);
+          if (saved.level===0 && saved.checkpoints.length===checkpoints.length-1) {
+            saved.checkpoints.unshift(saved.activeCp?.idx>0);
+            if (saved.activeCp?.idx>0) saved.activeCp.idx++;
+          }
           online.target = saved;
           applyOnlineState(1);
           online.target = null;
@@ -3385,6 +3488,8 @@
   function onlineSnapshot() {
     return {
       epoch: online.epoch, level: curLvIdx, steady, gameState, p1, p2, coffin,
+      ...(steady && strideTime >= 0.3 ? { strideMode } : {}),
+      ...(stairWait>0 ? {stairWait} : {}),
       corpse: { ...corpse, carriedBy: corpse.carriedBy ? corpse.carriedBy.id : null },
       crumbles: crumbles.map((c) => ({ state: c.state, dy: c.dy, timer: c.timer, vy: c.vy })),
       seesaws: seesaws.map((s) => ({ angle: s.angle, angVel: s.angVel })),
@@ -3461,6 +3566,9 @@
     levelElapsed = state.levelElapsed;
     respawnsCount = state.respawnsCount;
     spillCount = state.spillCount;
+    stairWait = state.stairWait || 0;
+    strideMode = state.strideMode || '';
+    strideTime = strideMode ? 0.3 : 0;
     windForce = state.windForce;
 
     if (state.gameState === 'won' && gameState !== 'won') handleVictory();
